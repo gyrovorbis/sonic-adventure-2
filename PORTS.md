@@ -56,7 +56,7 @@ SHC implements floating-point `<=` and `>=` by negating a strict comparison. Wit
 
 [`config/parts.txt`](config/parts.txt) groups sources by who reads their floating-point results. `play` means a game step reads them or the reader is unknown. `picture` means only the screen uses them. `none` covers other uses, including sound.
 
-Play code must preserve the console's results down to the bits, including the operand order of an `FIPR`. A port branch that repairs a tagged bug may change them. The [turn kernels](ENGINE.md#kernels) promise the same bits only for finite vectors. Picture code can use faster arithmetic that rounds differently.
+Play code must preserve the console's results down to the bits, including the operand order of an `FIPR`. A port branch that repairs a tagged bug may change them. The [turn kernels](ENGINE.md#kernels) are the exception: they trade the window's bits for SH4ZAM's faster rotations, and come within rounding of them. Picture code can use faster arithmetic that rounds differently.
 
 ### Constants and the entry mode
 
@@ -90,7 +90,7 @@ For example, the shipped `enter_p2` jumps to its caller's next instruction throu
 
 The port uses [SH4ZAM at `ff39547`](https://github.com/gyrovorbis/sh4zam/tree/ff395477628e89bb403db16b17c4759cf4f788ac). Make stages the files in `tools/sh4zam/`, taking each from `SH4ZAM=dir` if it matches its pinned hash and downloading it otherwise. GCC and GNU as build the SH-4 backend unchanged, outside LTO, into `build/dc/sh4zam/libsh4zam.a`.
 
-[`ninja_zam.h`](sdk/include/ninja_zam.h) supplies inline helpers for Ninja's matrix stack, transforms, vectors and trigonometry. Each Ninja function with one of these helpers has a callable definition for assembly and for code that takes its address. The helpers keep the shipped operations where the choice of instruction matters: `njCalcVector` uses three `FIPR`s for a matrix in memory. `njInvertMatrix`, `njMultiMatrix` and `njDetMatrix` keep their shipped assembly.
+[`ninja_zam.h`](sdk/include/ninja_zam.h) supplies inline helpers for Ninja's matrix stack, transforms, vectors and trigonometry. Each Ninja function with one of these helpers has a callable definition for assembly and for code that takes its address. The helpers keep the shipped operations where the choice of instruction matters: `njCalcVector` uses three `FIPR`s for a matrix in memory. `njInvertMatrix` and `njMultiMatrix` use SH4ZAM's inverse and product, and `njRotateXYZ` and `njRotateZXY` its fused turns, none of which keep the console's bits. `njInvertMatrix` still fills with 3.4e38 and returns `FALSE` for a singular matrix. `njDetMatrix` keeps its shipped assembly.
 
 The matrix stack needs more than a matrix's eight-byte alignment. A push claims its slot's two cache lines with `MOVCA.L` before filling them, so [`matrix_stack`](src/main.c) starts on a 32-byte boundary and each 64-byte slot owns both of its lines.
 

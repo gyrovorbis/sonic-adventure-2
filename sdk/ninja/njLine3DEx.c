@@ -8,7 +8,7 @@
  * and the sum apart unless told to fuse them */
 #ifdef NONMATCHING
 /* this side keeps the console's bits by fusing them */
-#define LINE_ADD_PRODUCT(sum, a, b) __builtin_fmaf((a), (b), (sum))
+#define LINE_ADD_PRODUCT(sum, a, b) shz_fmaf((a), (b), (sum))
 #else
 #define LINE_ADD_PRODUCT(sum, a, b) ((sum) + ((a) * (b)))
 #endif
@@ -106,7 +106,7 @@ void njCalcLine3DNearClip(const Float *coordinates)
 #ifdef NONMATCHING
     /* this side keeps the console's bits: it rounds the same square, and fuses
      * the other into the sum */
-    inverse_length = fsrra(__builtin_fmaf(delta_x, delta_x, delta_y * delta_y));
+    inverse_length = fsrra(shz_fmaf(delta_x, delta_x, delta_y * delta_y));
 #else
     inverse_length = fsrra((delta_x * delta_x) + (delta_y * delta_y));
 #endif

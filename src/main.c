@@ -41,6 +41,9 @@
 #include "system/texture.h"
 #include "system/timer.h"
 #include "vmu/screens.h"
+#ifdef NONMATCHING
+#include "engine/dc/dcload.h"
+#endif
 
 #define MATRIX_DEPTH 128
 /* the sizes in bytes of the buffers system_boot_init allocates. njInit3D
@@ -866,10 +869,22 @@ void system_boot_init(void)
     Sint32 language;
     Sint32 voice;
 
+#ifdef NONMATCHING
+    dcload_print("trace: system_boot_init\n");
+#endif
     mwPlyPreInitSofdec();
+#ifdef NONMATCHING
+    dcload_print("trace: mwPlyPreInitSofdec done\n");
+#endif
     njSetTextureMemorySize(TEXTURE_MEMORY_SIZE);
     ntUtlInit();
+#ifdef NONMATCHING
+    dcload_print("trace: ntUtlInit done\n");
+#endif
     game_state.cable = syCblCheck();
+#ifdef NONMATCHING
+    dcload_print_hex("trace: cable", (Uint32)game_state.cable);
+#endif
     if (game_state.cable == SYE_CBL_VGA) {
         sbInitSystem(NJD_RESOLUTION_VGA, NJD_FRAMEBUFFER_MODE_RGB565,
                      FRAME_BLANKS);

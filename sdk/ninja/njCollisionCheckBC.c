@@ -16,10 +16,11 @@
  * SHC's FMACs. SUM3 is a * b + c * d + e * f in SHC's order. SHC's code rounds
  * c * d. FMACs then fuse a * b, then e * f, into that sum */
 #define SUM3(a, b, c, d, e, f)                                                 \
-    __builtin_fmaf(e, f, __builtin_fmaf(a, b, (c) * (d)))
+    shz_fmaf(e, f, shz_fmaf(a, b, (c) * (d)))
 #define NORMALIZE(v, inv)                                                      \
     {                                                                          \
-        (inv) = 1.0F / njSqrt(SUM3((v).x, (v).x, (v).y, (v).y, (v).z, (v).z)); \
+        (inv) = shz_inv_sqrtf_fsrra(                                           \
+            SUM3((v).x, (v).x, (v).y, (v).y, (v).z, (v).z));                   \
         (v).x *= (inv);                                                        \
         (v).y *= (inv);                                                        \
         (v).z *= (inv);                                                        \
@@ -139,17 +140,17 @@ Int njCollisionCheckBC(NJS_BOX *box, NJS_CAPSULE *capsule)
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code rounds the negated
              * product, then fuses the other into it by FMAC */
-            normal[i].x = __builtin_fmaf(
+            normal[i].x = shz_fmaf(
                 box->v[corner[i][1]].z - box->v[corner[i][0]].z,
                 box->v[corner[i][2]].y - box->v[corner[i][0]].y,
                 -((box->v[corner[i][1]].y - box->v[corner[i][0]].y) *
                   (box->v[corner[i][2]].z - box->v[corner[i][0]].z)));
-            normal[i].y = __builtin_fmaf(
+            normal[i].y = shz_fmaf(
                 box->v[corner[i][1]].x - box->v[corner[i][0]].x,
                 box->v[corner[i][2]].z - box->v[corner[i][0]].z,
                 -((box->v[corner[i][1]].z - box->v[corner[i][0]].z) *
                   (box->v[corner[i][2]].x - box->v[corner[i][0]].x)));
-            normal[i].z = __builtin_fmaf(
+            normal[i].z = shz_fmaf(
                 box->v[corner[i][1]].y - box->v[corner[i][0]].y,
                 box->v[corner[i][2]].x - box->v[corner[i][0]].x,
                 -((box->v[corner[i][1]].x - box->v[corner[i][0]].x) *
@@ -221,9 +222,9 @@ Int njCollisionCheckBC(NJS_BOX *box, NJS_CAPSULE *capsule)
 #ifdef NONMATCHING
                 /* this side keeps the console's bits: each part is one of SHC's
                  * FMACs */
-                p.x = __builtin_fmaf(axis.x, t, capsule->c1.x);
-                p.y = __builtin_fmaf(axis.y, t, capsule->c1.y);
-                p.z = __builtin_fmaf(axis.z, t, capsule->c1.z);
+                p.x = shz_fmaf(axis.x, t, capsule->c1.x);
+                p.y = shz_fmaf(axis.y, t, capsule->c1.y);
+                p.z = shz_fmaf(axis.z, t, capsule->c1.z);
 #else
                 p.x = (axis.x * t) + capsule->c1.x;
                 p.y = (axis.y * t) + capsule->c1.y;
@@ -248,13 +249,14 @@ Int njCollisionCheckBC(NJS_BOX *box, NJS_CAPSULE *capsule)
 #ifdef NONMATCHING
                     /* this side keeps the console's bits: SUM3 and each part's
                      * __builtin_fmaf fuse the products as SHC's FMACs do */
-                    t = SUM3(edge.x, p.x - box->v[corner[i][a]].x, edge.y,
+                    t = shz_divf_fsrra(
+                        SUM3(edge.x, p.x - box->v[corner[i][a]].x, edge.y,
                              p.y - box->v[corner[i][a]].y, edge.z,
-                             p.z - box->v[corner[i][a]].z) /
-                        SUM3(edge.x, edge.x, edge.y, edge.y, edge.z, edge.z);
-                    q.x = __builtin_fmaf(edge.x, t, box->v[corner[i][a]].x);
-                    q.y = __builtin_fmaf(edge.y, t, box->v[corner[i][a]].y);
-                    q.z = __builtin_fmaf(edge.z, t, box->v[corner[i][a]].z);
+                             p.z - box->v[corner[i][a]].z),
+                        SUM3(edge.x, edge.x, edge.y, edge.y, edge.z, edge.z));
+                    q.x = shz_fmaf(edge.x, t, box->v[corner[i][a]].x);
+                    q.y = shz_fmaf(edge.y, t, box->v[corner[i][a]].y);
+                    q.z = shz_fmaf(edge.z, t, box->v[corner[i][a]].z);
 #else
                     t = ((edge.x * (p.x - box->v[corner[i][a]].x)) +
                          (edge.y * (p.y - box->v[corner[i][a]].y)) +
@@ -346,12 +348,12 @@ Int njCollisionCheckBC(NJS_BOX *box, NJS_CAPSULE *capsule)
                           capsule->c2.y, normal[i].z, capsule->c2.z) +
                      offset;
                 t2 = -t2 / nn;
-                foot1.x = __builtin_fmaf(normal[i].x, t, capsule->c1.x);
-                foot1.y = __builtin_fmaf(normal[i].y, t, capsule->c1.y);
-                foot1.z = __builtin_fmaf(normal[i].z, t, capsule->c1.z);
-                foot2.x = __builtin_fmaf(normal[i].x, t2, capsule->c2.x);
-                foot2.y = __builtin_fmaf(normal[i].y, t2, capsule->c2.y);
-                foot2.z = __builtin_fmaf(normal[i].z, t2, capsule->c2.z);
+                foot1.x = shz_fmaf(normal[i].x, t, capsule->c1.x);
+                foot1.y = shz_fmaf(normal[i].y, t, capsule->c1.y);
+                foot1.z = shz_fmaf(normal[i].z, t, capsule->c1.z);
+                foot2.x = shz_fmaf(normal[i].x, t2, capsule->c2.x);
+                foot2.y = shz_fmaf(normal[i].y, t2, capsule->c2.y);
+                foot2.z = shz_fmaf(normal[i].z, t2, capsule->c2.z);
 #else
                 t = (normal[i].x * capsule->c1.x) +
                     (normal[i].y * capsule->c1.y) +

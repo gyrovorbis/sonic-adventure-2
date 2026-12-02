@@ -783,7 +783,11 @@ static void sweep_take_nearest(struct polygon_ball *ball, struct sweep *sweep)
     ball->hit.normal_speed = contact->hit.normal_speed;
     sum.hit.point.x = sum.hit.point.y = sum.hit.point.z = 0.0F;
     sum.hit.pos.x = sum.hit.pos.y = sum.hit.pos.z = 0.0F;
+#ifdef NONMATCHING
+    scale = shz_invf_fsrra((Float)sweep->count);
+#else
     scale = 1.0F / (Float)sweep->count;
+#endif
     for (i = sweep->count, contact = sweep->contacts; i > 0; i--) {
         sum.hit.point.x += scale * contact->hit.point.x;
         sum.hit.point.y += scale * contact->hit.point.y;
@@ -2251,7 +2255,11 @@ Bool polygon_sweep(struct polygon_ball *ball, NJS_OBJECT *object, Uint32 flags,
             ball->hit.pos.y += touched->contact.hit.pos.y;
             ball->hit.pos.z += touched->contact.hit.pos.z;
         }
+#ifdef NONMATCHING
+        scale = shz_invf_fsrra((Float)touch_polygon_count);
+#else
         scale = 1.0F / touch_polygon_count;
+#endif
         ball->hit.point.x *= scale;
         ball->hit.point.y *= scale;
         ball->hit.point.z *= scale;
@@ -2553,10 +2561,17 @@ Bool collision_segment_nearest(NJS_POINT3 *start, NJS_POINT3 *end,
                      (past_start.z * past_start.z);
         return TRUE;
     }
+#ifdef NONMATCHING
+    part = shz_divf_fsrra(
+        (along.x * (point->x - start->x)) + (along.y * (point->y - start->y)) +
+            (along.z * (point->z - start->z)),
+        (along.x * along.x) + (along.y * along.y) + (along.z * along.z));
+#else
     part =
         ((along.x * (point->x - start->x)) + (along.y * (point->y - start->y)) +
          (along.z * (point->z - start->z))) /
         ((along.x * along.x) + (along.y * along.y) + (along.z * along.z));
+#endif
     nearest->x = start->x + (along.x * part);
     nearest->y = start->y + (along.y * part);
     nearest->z = start->z + (along.z * part);

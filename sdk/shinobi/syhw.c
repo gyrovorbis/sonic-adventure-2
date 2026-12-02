@@ -7,6 +7,10 @@
 #include <sg_xpt.h>
 #include <shinobi.h>
 
+#ifdef NONMATCHING
+#include "engine/dc/dcload.h"
+#endif
+
 /* an entry of sygHwRegs: a register's address, and the value to store
  * there */
 struct register_setting {
@@ -277,7 +281,13 @@ void syHwInit(void)
 void syHwInit2(void)
 {
     syChainInit();
+#ifdef NONMATCHING
+    dcload_print("trace: syChainInit done\n");
+#endif
     syG2SysInit(NULL);
+#ifdef NONMATCHING
+    dcload_print("trace: syG2SysInit done\n");
+#endif
     syExtChkInit();
 }
 

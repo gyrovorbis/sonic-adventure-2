@@ -2,6 +2,13 @@
 #include <ninja.h>
 #include <sg_xpt.h>
 
+#ifdef NONMATCHING
+void njQuaternionEx(NJS_QUATERNION *qua)
+{
+    shz_xmtrx_rotate_quat(shz_quat_init(qua->re, qua->im[0], qua->im[1],
+                                        qua->im[2]));
+}
+#else
 /* cos_half and sin_half are the cosine and sine of half the turn's angle.
  * scale, 1 / sin_half, makes im a unit axis where qua has unit length. where
  * re * re is 1 or more, sin_half and scale are 0, and the turn is none. m is
@@ -31,12 +38,7 @@ void njQuaternionEx(NJS_QUATERNION *qua)
     Float versine_yz;
 
 #ifdef DREAMCAST
-#ifdef NONMATCHING
-    /* this side passes cur's rows, the type st_ext takes */
-    st_ext((Float(*)[4])cur);
-#else
     st_ext(cur);
-#endif
 #endif
     cos_half = qua->re;
     cos_sq = cos_half * cos_half;
@@ -90,11 +92,7 @@ void njQuaternionEx(NJS_QUATERNION *qua)
         }
     }
 #ifdef DREAMCAST
-#ifdef NONMATCHING
-    /* this side passes cur's rows, the type ld_ext takes */
-    ld_ext((Float(*)[4])cur);
-#else
     ld_ext(cur);
 #endif
-#endif
 }
+#endif

@@ -29,6 +29,8 @@ DC_ADDED += 1st_read:engine/dc/pvm.c
 # the split frame, the readout and 16:9 (engine/dc/port.h).
 DC_ADDED += 1st_read:engine/dc/port.c 1st_read:engine/dc/pace.c
 DC_ADDED += 1st_read:engine/dc/readout.c 1st_read:engine/dc/wide.c
+# Under dcload, the resident reads the disc from dc-tool's /pc/disc.iso.
+DC_ADDED += 1st_read:engine/dc/dcload.c
 # The resident installs the crash screen and its vblank watchdog.
 dc_crash_sources := engine/dc/crash.c engine/dc/crash_report.c engine/dc/crash_watch.c
 DC_ADDED += $(addprefix 1st_read:,$(dc_crash_sources))

@@ -2,21 +2,13 @@
 #include <ninja.h>
 
 #ifdef NONMATCHING
-/* turn m in memory, out of line, so that the path for XMTRX needs no stack
- * frame */
-static void __attribute__((noinline, cold)) turn_rows(NJS_MATRIX *m, Angle ang)
-{
-    zam_turn_rows(m, ZAM_X, ang);
-}
-
-/* this side keeps the console's bits. SH4ZAM's turn about x runs the same FSCA
- * and two FTRVs on the same rows */
+#undef njRotateX
 void njRotateX(NJS_MATRIX *m, Angle ang)
 {
     if (m == NULL) {
-        zam_turn(ZAM_X, ang);
+        shz_xmtrx_rotate_x_u16((uint16_t)ang);
     } else {
-        turn_rows(m, ang);
+        shz_mat4x4_rotate_x_u16((shz_mat4x4_t *)m, (uint16_t)ang);
     }
 }
 #else

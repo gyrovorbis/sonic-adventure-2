@@ -30,8 +30,8 @@
 #include "system/util.h"
 
 #ifdef NONMATCHING
-/* this side turns a vector by zam_vec3_turn_yxz. for a finite vector it gives
- * the shipped bits, as turn.h says */
+/* this side turns a vector by zam_vec3_turn_yxz. for a finite vector it comes
+ * near the shipped floats, as turn.h says */
 #include "engine/dc/turn.h"
 #endif
 
@@ -795,8 +795,8 @@ static void tails_step(struct task *task)
         behind.z = 0.0F;
         ang = work->ang;
 #ifdef NONMATCHING
-        /* for a finite vector, zam_vec3_turn_yxz gives the bits of the
-         * matrix calls below, as engine/dc/turn.h says */
+        /* for a finite vector, zam_vec3_turn_yxz comes near the floats of
+         * the matrix calls below, as engine/dc/turn.h says */
         zam_vec3_turn_yxz(ang.x, -ang.y, ang.z, &behind.x, &behind.x);
 #else
         njPushMatrixEx();

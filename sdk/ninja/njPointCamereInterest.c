@@ -26,8 +26,8 @@ void njPointCameraInterest(NJS_CAMERA *c, Float x, Float y, Float z)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code adds x's square to y's
      * by an FMAC, then z's square by another */
-    inv_distance = fsrra(__builtin_fmaf(
-        c->vz, c->vz, __builtin_fmaf(c->vx, c->vx, c->vy * c->vy)));
+    inv_distance = fsrra(shz_fmaf(
+        c->vz, c->vz, shz_fmaf(c->vx, c->vx, c->vy * c->vy)));
 #else
     inv_distance = fsrra((c->vx * c->vx) + (c->vy * c->vy) + (c->vz * c->vz));
 #endif
@@ -37,7 +37,7 @@ void njPointCameraInterest(NJS_CAMERA *c, Float x, Float y, Float z)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code adds x's square to z's
      * by an FMAC */
-    xz_length2 = __builtin_fmaf(c->vx, c->vx, c->vz * c->vz);
+    xz_length2 = shz_fmaf(c->vx, c->vx, c->vz * c->vz);
 #else
     xz_length2 = (c->vx * c->vx) + (c->vz * c->vz);
 #endif
@@ -47,7 +47,7 @@ void njPointCameraInterest(NJS_CAMERA *c, Float x, Float y, Float z)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code adds y's square to
      * xz_length2 by an FMAC */
-    inv_length = fsrra(__builtin_fmaf(c->vy, c->vy, xz_length2));
+    inv_length = fsrra(shz_fmaf(c->vy, c->vy, xz_length2));
 #else
     inv_length = fsrra(xz_length2 + (c->vy * c->vy));
 #endif
@@ -79,7 +79,7 @@ void njPointCameraInterest(NJS_CAMERA *c, Float x, Float y, Float z)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code fuses the second
      * product's last multiply and the sum into one FMAC */
-    c->ly.z = __builtin_fmaf(cos_roll * sin_pitch, cos_yaw, sin_roll * sin_yaw);
+    c->ly.z = shz_fmaf(cos_roll * sin_pitch, cos_yaw, sin_roll * sin_yaw);
 #else
     c->ly.z = (sin_roll * sin_yaw) + (cos_roll * sin_pitch * cos_yaw);
 #endif

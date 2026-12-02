@@ -39,11 +39,13 @@ static struct {
     Uint32 steps;
     int shown;
 } frame;
-/* TRUE while frames split. fit_run counts the held frames in a row that fit,
- * and calm the split frames since one ran late, up to SETTLE_FRAMES */
+/* TRUE while frames split. fit_run counts the held frames in a row that fit.
+ * late_at holds the split frame counts of the last LATE_LIMIT - 1 split frames
+ * that ran late, 0 where none has, and late_slot the oldest of them */
 static int engaged;
 static int fit_run;
-static int calm;
+static int late_at[LATE_LIMIT - 1];
+static int late_slot;
 /* the frames the split stays off for yet, those it stays off for when it
  * next ends, and the frames it has lasted */
 static int wait_left;
@@ -160,19 +162,20 @@ static void split_plan(Uint32 busy, int late)
         return;
     }
     if (engaged) {
+        lasted++;
         if (late != 0) {
-            if (calm < SETTLE_FRAMES) {
+            if (late_at[late_slot] != 0 &&
+                lasted - late_at[late_slot] < SETTLE_FRAMES) {
                 engaged = FALSE;
                 wait_left = wait_next;
                 wait_next =
                     wait_next * 2 < WAIT_MOST ? wait_next * 2 : WAIT_MOST;
+                return;
             }
-            calm = 0;
-        } else if (calm < SETTLE_FRAMES) {
-            calm++;
+            late_at[late_slot] = lasted;
+            late_slot = (late_slot + 1) % (LATE_LIMIT - 1);
         }
-        if (engaged && ++lasted >= WAIT_MOST) {
-            lasted = 0;
+        if (lasted == SETTLE_FRAMES) {
             wait_next = SETTLE_FRAMES;
         }
         return;
@@ -189,8 +192,9 @@ static void split_plan(Uint32 busy, int late)
         if (++fit_run >= ENGAGE_FRAMES) {
             engaged = TRUE;
             fit_run = 0;
-            calm = SETTLE_FRAMES;
             lasted = 0;
+            memset(late_at, 0, sizeof(late_at));
+            late_slot = 0;
         }
     } else {
         fit_run = 0;

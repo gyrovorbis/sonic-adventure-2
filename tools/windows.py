@@ -36,7 +36,7 @@ order. A window counts under four marks where they hold:
 - guarded: it stands on the matching side of a guard, whose non-matching
   side holds what replaces it.
 
-KERNELS names the shapes whose bits a kernel of engine/dc/turn.h gives:
+KERNELS names the shapes a kernel of engine/dc/turn.h stands in for:
 one read of a vector after one turn, or after three in an order that
 zam_vec3_turn_yxz or zam_vec3_turn_zxy takes, and one read of a point
 after a move and a turn about y, or after a move and three turns in the
@@ -108,7 +108,7 @@ STEPS = {'njRotateX': 'X', 'njRotateY': 'Y', 'njRotateZ': 'Z', 'njRotate': 'R', 
          'njUnitMatrix': 'U', 'njCalcVector': 'vector', 'njCalcPoint': 'point', 'njCalcPoints': 'points'}
 CURRENT = {'njTranslateEx': 'T', 'njScaleEx': 'S'}
 MARKS = ('calls', 'spread', 'branches', 'guarded')
-# turn.h's kernel for each shape whose bits it gives, and what each of its
+# turn.h's kernel for each shape it stands in for, and what each of its
 # arguments takes: the angle of the turn about an axis, the move's vector,
 # or the read's vector in or out
 KERNELS = {

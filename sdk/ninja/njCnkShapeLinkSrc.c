@@ -46,9 +46,15 @@ Float njCnkGetLinkSplineKFdata(NJS_MKEY_P *key, Uint32 index, Uint32 nbkeys,
     Float t;
 
     divisor[1] = (Float)(next->keyframe - at->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_shapelink_data_info_[_nj_mot_current_data_].frame -
+                           (Float)at->keyframe,
+                       divisor[(Sint32)(next->keyframe - at->keyframe) > 0]);
+#else
     t = (_nj_shapelink_data_info_[_nj_mot_current_data_].frame -
          (Float)at->keyframe) /
         divisor[(Sint32)(next->keyframe - at->keyframe) > 0];
+#endif
     out[0] = before->key;
     out[1] = at->key;
     out[2] = next->key;
@@ -67,9 +73,15 @@ Float njCnkGetLinkLinearKFdata(NJS_MKEY_P *key, Uint32 index, Uint32 nbkeys,
     Float t;
 
     divisor[1] = (Float)(next->keyframe - at->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_shapelink_data_info_[_nj_mot_current_data_].frame -
+                           (Float)at->keyframe,
+                       divisor[(Sint32)(next->keyframe - at->keyframe) > 0]);
+#else
     t = (_nj_shapelink_data_info_[_nj_mot_current_data_].frame -
          (Float)at->keyframe) /
         divisor[(Sint32)(next->keyframe - at->keyframe) > 0];
+#endif
     out[0] = at->key;
     out[1] = next->key;
     return t;
@@ -86,9 +98,15 @@ Float njCnkGetLinkLinearKFdataU(NJS_MKEY_P *key, Uint32 index, Uint32 nbkeys,
     Float t;
 
     divisor[1] = (Float)(next->keyframe - at->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_shapelink_data_info_[_nj_mot_current_data_].frame -
+                           (Float)at->keyframe,
+                       divisor[(Sint32)(next->keyframe - at->keyframe) > 0]);
+#else
     t = (_nj_shapelink_data_info_[_nj_mot_current_data_].frame -
          (Float)at->keyframe) /
         divisor[(Sint32)(next->keyframe - at->keyframe) > 0];
+#endif
     out[0] = at->key;
     out[1] = next->key;
     return t;
@@ -103,9 +121,17 @@ void njCnkInterpolatesBF3(NJS_POINT3 *p0, NJS_POINT3 *p1, NJS_POINT3 *p2,
     Float w3 = 3.0F * t * t * s;
     Float w1 = t * t * t;
 
+#ifdef NONMATCHING
+    shz_vec3_deref(&out->x) = shz_vec4_dot3(
+        shz_vec4_init(w0, w1, w2, w3),
+        shz_vec4_init(p0->x, p1->x, p2->x, p3->x),
+        shz_vec4_init(p0->y, p1->y, p2->y, p3->y),
+        shz_vec4_init(p0->z, p1->z, p2->z, p3->z));
+#else
     out->x = (p0->x * w0) + (p1->x * w1) + (p2->x * w2) + (p3->x * w3);
     out->y = (p0->y * w0) + (p1->y * w1) + (p2->y * w2) + (p3->y * w3);
     out->z = (p0->z * w0) + (p1->z * w1) + (p2->z * w2) + (p3->z * w3);
+#endif
 }
 
 void njCnkShapeLinkData0(NJS_CNK_OBJECT *object)

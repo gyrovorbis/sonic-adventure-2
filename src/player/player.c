@@ -42,7 +42,7 @@
 #ifdef NONMATCHING
 /* this side turns a vector by zam_vec3_turn_y, zam_vec3_turn_yxz and
  * zam_vec3_turn_zxy, in place of Ninja's matrices. for a finite vector they
- * give the shipped bits, as turn.h says */
+ * come near the shipped floats, as turn.h says */
 #include "engine/dc/turn.h"
 #endif
 
@@ -3500,11 +3500,19 @@ void player_accel_launched(struct task_work *work, struct player_motion *motion,
     turn_from_world(work, &acc);
     if (work->flags & PLAYER_WORK_GROUNDED) {
         ball = record->ball;
+#ifdef NONMATCHING
+        scale = shz_divf_fsrra(record->consts.gravity * (5.0F / 7.0F),
+                               record->consts.top_speed);
+        push.x = ball->hit.normal_speed.x * scale;
+        push.y = ball->hit.normal_speed.y * scale;
+        push.z = ball->hit.normal_speed.z * scale;
+#else
         scale =
             record->consts.top_speed / (record->consts.gravity * (5.0F / 7.0F));
         push.x = ball->hit.normal_speed.x / scale;
         push.y = ball->hit.normal_speed.y / scale;
         push.z = ball->hit.normal_speed.z / scale;
+#endif
         ball->hit.normal_speed.y = 0.0F;
         ball->hit.normal_speed.x = 0.0F;
         ball->hit.normal_speed.z = 0.0F;
@@ -3593,11 +3601,19 @@ void player_accel_roll(struct task_work *work, struct player_motion *motion,
     }
     if (work->flags & PLAYER_WORK_GROUNDED) {
         ball = record->ball;
+#ifdef NONMATCHING
+        scale = shz_divf_fsrra(record->consts.gravity * (5.0F / 7.0F),
+                               record->consts.top_speed);
+        push.x = ball->hit.normal_speed.x * scale;
+        push.y = ball->hit.normal_speed.y * scale;
+        push.z = ball->hit.normal_speed.z * scale;
+#else
         scale =
             record->consts.top_speed / (record->consts.gravity * (5.0F / 7.0F));
         push.x = ball->hit.normal_speed.x / scale;
         push.y = ball->hit.normal_speed.y / scale;
         push.z = ball->hit.normal_speed.z / scale;
+#endif
         ball->hit.normal_speed.y = 0.0F;
         ball->hit.normal_speed.x = 0.0F;
         ball->hit.normal_speed.z = 0.0F;
@@ -4750,7 +4766,12 @@ int player_collide(struct task_work *work, struct player_motion *motion,
                 x = dir.x;
                 z = dir.z;
                 across = njSqrt((x * x) + (z * z));
+#ifdef NONMATCHING
+                turn = (Angle)(acosf(shz_divf_fsrra(across, reach)) *
+                               ANGLE_PER_RADIAN);
+#else
                 turn = (Angle)(acosf(across / reach) * ANGLE_PER_RADIAN);
+#endif
                 from = (Angle)(atan2f(normal.z, normal.x) * ANGLE_PER_RADIAN) +
                        HALF_TURN;
                 if (angle_difference(from, (Angle)(atan2f(dir.z, dir.x) *
@@ -5711,10 +5732,18 @@ static int player_step_up(int slot, struct task_work *work,
         ball->radius = STEP_RADIUS_FAST;
     } else if (record->consts.trot_speed <= record->spd.x &&
                record->spd.x <= record->consts.full_speed) {
+#ifdef NONMATCHING
+        ball->radius =
+            shz_divf_fsrra(record->spd.x - record->consts.trot_speed,
+                           record->consts.full_speed -
+                               record->consts.trot_speed) +
+            STEP_RADIUS_SLOW;
+#else
         ball->radius =
             ((record->spd.x - record->consts.trot_speed) /
              (record->consts.full_speed - record->consts.trot_speed)) +
             STEP_RADIUS_SLOW;
+#endif
     } else if (record->spd.x < record->consts.trot_speed) {
         /* @hack redundant: two arms that set the same radius, where one
          * would do */
@@ -6145,7 +6174,12 @@ static void ball_drop(struct player_motion *motion, struct player *record,
                     } else if (record->spd.x <= record->consts.running_speed) {
                         snap *= DROP_SLOW;
                     } else if (record->last_flags & PLAYER_WORK_GROUNDED) {
+#ifdef NONMATCHING
+                        snap *= shz_divf_fsrra(record->spd.x,
+                                               record->consts.full_speed);
+#else
                         snap *= record->spd.x / record->consts.full_speed;
+#endif
                     }
                 }
             }
@@ -7580,8 +7614,14 @@ int player_collide_climb(struct task_work *work, struct player_motion *motion,
             } else {
                 if (normal.y > 0.0F) {
                     axis.x = -normal.x;
+#ifdef NONMATCHING
+                    axis.y = shz_divf_fsrra(
+                        (normal.x * normal.x) + (normal.z * normal.z),
+                        normal.y);
+#else
                     axis.y = ((normal.x * normal.x) + (normal.z * normal.z)) /
                              normal.y;
+#endif
                     axis.z = -normal.z;
                 } else {
                     axis.x = normal.x;
@@ -8278,10 +8318,18 @@ void player_anim_step(struct player_anim *anim)
                          .motion->nbFrame;
             next_frames =
                 motion_table[anim->actions[anim->next].motion].motion->nbFrame;
+#ifdef NONMATCHING
+            anim->start_frame =
+                shz_divf_fsrra((Float)next_frames *
+                                   ((Float)frames - anim->frame),
+                               (Float)frames) +
+                ((Float)next_frames * PACE_LEAD);
+#else
             anim->start_frame =
                 (((Float)next_frames * ((Float)frames - anim->frame)) /
                  (Float)frames) +
                 ((Float)next_frames * PACE_LEAD);
+#endif
             if (anim->start_frame >= (Float)next_frames) {
                 anim->start_frame -= (Float)next_frames;
             }
@@ -8647,8 +8695,15 @@ static void player_anim_make_blend(struct player_anim *anim)
                     if (end < start) {
                         span += prev->nbFrame;
                     }
+#ifdef NONMATCHING
+                    share =
+                        shz_divf_fsrra(anim->frame -
+                                           (Float)keys[start].keyframe,
+                                       (Float)span);
+#else
                     share = (anim->frame - (Float)keys[start].keyframe) /
                             (Float)span;
+#endif
                     key->key[0] +=
                         (keys[end].key[0] - keys[start].key[0]) * share;
                     key->key[1] +=
@@ -8693,9 +8748,16 @@ static void player_anim_make_blend(struct player_anim *anim)
                         if (end < start) {
                             span += next->nbFrame;
                         }
+#ifdef NONMATCHING
+                        share =
+                            shz_divf_fsrra(anim->start_frame -
+                                               (Float)keys[start].keyframe,
+                                           (Float)span);
+#else
                         share =
                             (anim->start_frame - (Float)keys[start].keyframe) /
                             (Float)span;
+#endif
                         key[1].key[0] +=
                             (keys[end].key[0] - keys[start].key[0]) * share;
                         key[1].key[1] +=
@@ -8743,8 +8805,15 @@ static void player_anim_make_blend(struct player_anim *anim)
                     if (end < start) {
                         span += prev->nbFrame;
                     }
+#ifdef NONMATCHING
+                    share =
+                        shz_divf_fsrra(anim->frame -
+                                           (Float)keys[start].keyframe,
+                                       (Float)span);
+#else
                     share = (anim->frame - (Float)keys[start].keyframe) /
                             (Float)span;
+#endif
                     akey->key[0] +=
                         (Angle)((Float)angle_difference(keys[start].key[0],
                                                         keys[end].key[0]) *
@@ -8795,9 +8864,16 @@ static void player_anim_make_blend(struct player_anim *anim)
                         if (end < start) {
                             span += next->nbFrame;
                         }
+#ifdef NONMATCHING
+                        share =
+                            shz_divf_fsrra(anim->start_frame -
+                                               (Float)keys[start].keyframe,
+                                           (Float)span);
+#else
                         share =
                             (anim->start_frame - (Float)keys[start].keyframe) /
                             (Float)span;
+#endif
                         akey[1].key[0] +=
                             (Angle)((Float)angle_difference(keys[start].key[0],
                                                             keys[end].key[0]) *
@@ -8874,8 +8950,15 @@ static void player_anim_make_blend(struct player_anim *anim)
                         if (end < start) {
                             span += prev->nbFrame;
                         }
+#ifdef NONMATCHING
+                        share =
+                            shz_divf_fsrra(anim->frame -
+                                               (Float)keys[start].keyframe,
+                                           (Float)span);
+#else
                         share = (anim->frame - (Float)keys[start].keyframe) /
                                 (Float)span;
+#endif
                         skey->key[0] +=
                             (keys[end].key[0] - keys[start].key[0]) * share;
                         skey->key[1] +=
@@ -8920,9 +9003,16 @@ static void player_anim_make_blend(struct player_anim *anim)
                             if (end < start) {
                                 span += next->nbFrame;
                             }
+#ifdef NONMATCHING
+                            share = shz_divf_fsrra(
+                                anim->start_frame -
+                                    (Float)keys[start].keyframe,
+                                (Float)span);
+#else
                             share = (anim->start_frame -
                                      (Float)keys[start].keyframe) /
                                     (Float)span;
+#endif
                             skey[1].key[0] +=
                                 (keys[end].key[0] - keys[start].key[0]) * share;
                             skey[1].key[1] +=
@@ -10355,6 +10445,9 @@ void player_push_out_of(struct task_work *work)
     }
 }
 
+#ifdef NONMATCHING
+__attribute__((optimize("no-associative-math")))
+#endif
 int player_near(NJS_POINT3 *pos, Float range)
 {
     struct task_work **works;

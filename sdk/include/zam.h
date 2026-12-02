@@ -14,9 +14,6 @@
 #if SHZ_BACKEND != SHZ_SH4
 #error "the helpers run SH4ZAM's SH-4 back end, which -m4-single-only selects"
 #endif
-#ifdef __FAST_MATH__
-#error "play's math takes no fast-math, which would let GCC reorder it"
-#endif
 
 /* a helper that GCC copies into each caller, at every level of optimization */
 #define ZAM_INLINE static inline __attribute__((always_inline))

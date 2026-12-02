@@ -380,13 +380,21 @@ Bool work_on_screen(struct task_work *work)
     dx = camera_task_work->pos.x - work->pos.x;
     dy = camera_task_work->pos.y - work->pos.y;
     dz = camera_task_work->pos.z - work->pos.z;
-    margin = __builtin_fmaf(dz, dz, __builtin_fmaf(dx, dx, dy * dy));
+    margin = shz_fmaf(dz, dz, shz_fmaf(dx, dx, dy * dy));
 #endif
     /* NOLINTNEXTLINE(clang-diagnostic-sometimes-uninitialized) */
     if (distance != 0.0F) {
+#ifdef NONMATCHING
+        margin = shz_divf_fsrra(MARGIN_REACH, distance);
+#else
         margin = MARGIN_REACH / distance;
+#endif
     }
+#ifdef NONMATCHING
+    across = shz_divf_fsrra(point.x + margin, SCREEN_WIDTH + (2.0F * margin));
+#else
     across = (point.x + margin) / (SCREEN_WIDTH + (2.0F * margin));
+#endif
     if (across < 0.0F || across > 1.0F) {
         return FALSE;
     }
@@ -417,8 +425,33 @@ void model_blend(NJS_CNK_MODEL *from, NJS_CNK_MODEL *to, NJS_CNK_MODEL *out,
     points_blend_sine(source, toward, dest, blend, count);
 }
 
+#ifdef NONMATCHING
+/* each vertex's point from toward to by blend, by SH4ZAM's lerp, which doesn't
+ * keep the console's bits. the normals stay as they are */
+static void points_lerp(const Float *from, const Float *to, Float *out,
+                        Float blend, Uint32 count)
+{
+    Uint32 i;
+
+    for (i = 0; i < count; i++) {
+        shz_vec3_t point = shz_vec3_lerp(shz_vec3_deref(from),
+                                         shz_vec3_deref(to), blend);
+
+        out[0] = point.x;
+        out[1] = point.y;
+        out[2] = point.z;
+        from += VERTEX_FLOATS;
+        to += VERTEX_FLOATS;
+        out += VERTEX_FLOATS;
+    }
+}
+#endif
+
 void points_blend(Float *from, Float *to, Float *out, Float blend, Uint32 count)
 {
+#ifdef NONMATCHING
+    points_lerp(from, to, out, blend, count);
+#else
     Uint32 i;
     Float keep = 1.0F - blend;
 
@@ -430,11 +463,15 @@ void points_blend(Float *from, Float *to, Float *out, Float blend, Uint32 count)
         to += NORMAL_FLOATS;
         out += NORMAL_FLOATS;
     }
+#endif
 }
 
 static void points_blend_sine(Float *from, Float *to, Float *out, Float blend,
                               Uint32 count)
 {
+#ifdef NONMATCHING
+    points_lerp(from, to, out, njSin((Angle)(blend * QUARTER_TURN)), count);
+#else
     Uint32 i;
     Float keep;
 
@@ -448,11 +485,15 @@ static void points_blend_sine(Float *from, Float *to, Float *out, Float blend,
         to += NORMAL_FLOATS;
         out += NORMAL_FLOATS;
     }
+#endif
 }
 
 void points_blend_square(Float *from, Float *to, Float *out, Float blend,
                          Uint32 count)
 {
+#ifdef NONMATCHING
+    points_lerp(from, to, out, blend * blend, count);
+#else
     Uint32 i;
     Float keep;
 
@@ -466,6 +507,7 @@ void points_blend_square(Float *from, Float *to, Float *out, Float blend,
         to += NORMAL_FLOATS;
         out += NORMAL_FLOATS;
     }
+#endif
 }
 
 int tree_node_index(NJS_OBJECT *root, NJS_OBJECT *object)
@@ -531,6 +573,14 @@ int tree_list_nodes(NJS_OBJECT *root, NJS_OBJECT **nodes)
     return tree_collect_nodes(nodes, &count);
 }
 
+#ifdef DREAMCAST
+#ifdef NONMATCHING
+/* at -O3 GCC inlines the walk deep enough to see the @bug read below on a
+ * null nodes, and warns of it */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
+#endif
 /* list the walk from the node at nodes[*count] into the entries after it,
  * and return the new *count. each node goes into nodes when the walk reaches
  * it, and the walk reads it back from there */
@@ -560,6 +610,11 @@ static int tree_collect_nodes(NJS_OBJECT **nodes, int *count)
     }
     return *count;
 }
+#ifdef DREAMCAST
+#ifdef NONMATCHING
+#pragma GCC diagnostic pop
+#endif
+#endif
 
 void vector_get_angles(NJS_VECTOR *dir, NJS_VECTOR *from, Angle angles[3])
 {
@@ -2052,7 +2107,11 @@ static void jiggle_bend(Float *from, Float *to, struct jiggle *jiggle,
             above = y - base;
             if (y < split) {
                 if (lower_arc != 0.0F) {
+#ifdef NONMATCHING
+                    angle = (int)(shz_divf_fsrra(above, lower_arc) * HALF_TURN);
+#else
                     angle = (int)(above / lower_arc * HALF_TURN);
+#endif
                     sine = njSin(angle);
                     cosine = njCos(angle);
                     across = curl * lower * sine * 0.5F;
@@ -2073,7 +2132,12 @@ static void jiggle_bend(Float *from, Float *to, struct jiggle *jiggle,
                 }
             } else {
                 if (upper_arc != 0.0F) {
+#ifdef NONMATCHING
+                    angle = (int)(shz_divf_fsrra(above - lower_arc, upper_arc) *
+                                  HALF_TURN);
+#else
                     angle = (int)((above - lower_arc) / upper_arc * HALF_TURN);
+#endif
                     angle = FULL_TURN - angle;
                     sine = njSin(angle);
                     cosine = njCos(angle);
@@ -2192,7 +2256,11 @@ static void jiggle_bend_eased(Float *from, Float *to, struct jiggle *jiggle,
             above = y - base;
             if (y < split) {
                 if (lower_arc != 0.0F) {
+#ifdef NONMATCHING
+                    angle = (int)(shz_divf_fsrra(above, lower_arc) * HALF_TURN);
+#else
                     angle = (int)(above / lower_arc * HALF_TURN);
+#endif
                     sine = njSin(angle);
                     cosine = njCos(angle);
                     across = curl * lower * sine * 0.5F;
@@ -2213,7 +2281,12 @@ static void jiggle_bend_eased(Float *from, Float *to, struct jiggle *jiggle,
                 }
             } else {
                 if (upper_arc != 0.0F) {
+#ifdef NONMATCHING
+                    angle = (int)(shz_divf_fsrra(above - lower_arc, upper_arc) *
+                                  HALF_TURN);
+#else
                     angle = (int)((above - lower_arc) / upper_arc * HALF_TURN);
+#endif
                     angle = FULL_TURN - angle;
                     sine = njSin(angle);
                     cosine = njCos(angle);

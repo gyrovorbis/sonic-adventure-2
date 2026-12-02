@@ -97,7 +97,7 @@ float _in_atans(float x)
             result =
                 offset + atan_three_quarters +
                 _app_atans((reduced + minus_three_quarters) /
-                           __builtin_fmaf(reduced, three_quarters, _IFONES));
+                           reduced * three_quarters + _IFONES);
 #else
             result = offset + atan_three_quarters +
                      _app_atans((reduced + minus_three_quarters) /

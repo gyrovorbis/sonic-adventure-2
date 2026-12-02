@@ -27,7 +27,7 @@
 #include "system/vector.h"
 #ifdef NONMATCHING
 /* zam_vec3_turn_y, by which this side turns a vector. for a finite vector it
- * gives the shipped bits, as turn.h says */
+ * comes near the shipped floats, as turn.h says */
 #include "engine/dc/turn.h"
 #endif
 

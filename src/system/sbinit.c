@@ -14,6 +14,10 @@
 #ifdef NONMATCHING
 /* the crash screen of PORTS.md, which the shipped game lacks */
 #include "engine/dc/crash.h"
+#include "engine/dc/dcload.h"
+#define TRACE(text) dcload_print("trace: " text "\n")
+#else
+#define TRACE(text)
 #endif
 
 /* the heap takes main memory's last 4 MB */
@@ -61,23 +65,36 @@ void sbInitSystem(Int mode, Int frame, Int count)
     Sint32 err;
     int tries;
 
+    TRACE("sbInitSystem");
     set_imask(IMASK_ALL);
     rom_system_reload();
+    TRACE("rom_system_reload done");
     syHwInit();
+    TRACE("syHwInit done");
     syMallocInit((void *)(MEMORY_END - HEAP_SIZE), HEAP_SIZE);
+    TRACE("syMallocInit done");
     njInitSystem(mode, frame, count);
+    TRACE("njInitSystem done");
     syHwInit2();
+    TRACE("syHwInit2 done");
 #ifdef NONMATCHING
     /* the crash screen takes its exception codes once the system is up */
     crash_install();
+    TRACE("crash_install done");
 #endif
     pdInitPeripheral(PDD_PLOGIC_ACTIVE, pad_recv_buffer, pad_send_buffer);
+    TRACE("pdInitPeripheral done");
     syRtcInit();
+    TRACE("syRtcInit done");
     set_imask(0);
+    TRACE("interrupts on");
     work = PAST_BOUNDARY(gd_work);
     directory = PAST_BOUNDARY(gd_directory);
     for (tries = GD_TRIES; tries > 0; tries--) {
         err = gdFsInit(GD_FILES, work, GD_ENTRIES, directory);
+#ifdef NONMATCHING
+        dcload_print_hex("trace: gdFsInit", (Uint32)err);
+#endif
         if (err == GDD_ERR_TRAYOPEND || err == GDD_ERR_UNITATTENT) {
             sbExitSystem();
             syBtExit();
@@ -89,8 +106,10 @@ void sbInitSystem(Int mode, Int frame, Int count)
         sbExitSystem();
         syBtExit();
     }
+    TRACE("gdFs up");
     gdFsGetToc(GDFS_TOC_HD_AREA, gd_toc);
     gdFsChangeDir("SONIC2");
+    TRACE("sbInitSystem done");
 }
 
 void sbExitSystem(void)

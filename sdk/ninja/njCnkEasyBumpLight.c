@@ -93,12 +93,21 @@ Uint32 njCnkEasyBumpLight(NJS_VECTOR *v)
         y = COMPONENT(1);
     }
     length_squared = xz_squared + (y * y);
+#ifdef NONMATCHING
+    a = _builtin_fabsf(shz_divf_fsrra(a, major));
+#else
     a = _builtin_fabsf(a / major);
+#endif
     octant |= ((BITS(2) >> Z_SIGN_SHIFT) & OCTANT_Z_NEGATIVE) |
               ((BITS(0) >> X_SIGN_SHIFT) & OCTANT_X_NEGATIVE);
     angle = (ATAN_A - (a * ATAN_B)) * a;
     a = _builtin_fabsf(angle - octant_base[octant]);
+#ifdef NONMATCHING
+    cosine_byte =
+        _builtin_sqrtf(shz_divf_fsrra(xz_squared, length_squared)) * BYTE_MAX;
+#else
     cosine_byte = _builtin_sqrtf(xz_squared / length_squared) * BYTE_MAX;
+#endif
     a -= QUARTER_TURN;
     if (a < 0.0F) {
         /* @bug logic: adds 255 to a heading below 0, where a turn is 256. a

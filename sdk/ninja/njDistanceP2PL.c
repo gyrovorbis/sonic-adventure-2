@@ -1,6 +1,22 @@
 #include <ninja.h>
 #include <sg_xpt.h>
 
+#ifdef NONMATCHING
+Float njDistanceP2PL(NJS_POINT3 *p, NJS_PLANE *pl, NJS_POINT3 *cp)
+{
+    shz_vec3_t point = shz_vec3_deref(&p->x);
+    shz_vec3_t normal = shz_vec3_deref(&pl->vx);
+    Float height =
+        shz_vec3_dot(normal, shz_vec3_sub(point, shz_vec3_deref(&pl->px)));
+    Float length2 = shz_vec3_magnitude_sqr(normal);
+
+    if (cp != NULL) {
+        shz_vec3_deref(&cp->x) = shz_vec3_sub(
+            point, shz_vec3_scale(normal, shz_divf_fsrra(height, length2)));
+    }
+    return njAbs(height) * njInvertSqrt(length2);
+}
+#else
 Float njDistanceP2PL(NJS_POINT3 *p, NJS_PLANE *pl, NJS_POINT3 *cp)
 {
     /* @hack redundant: register on d, height, length2 and t */
@@ -24,3 +40,4 @@ Float njDistanceP2PL(NJS_POINT3 *p, NJS_PLANE *pl, NJS_POINT3 *cp)
     }
     return njAbs(height) * njInvertSqrt(length2);
 }
+#endif

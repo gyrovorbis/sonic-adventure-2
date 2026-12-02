@@ -19,13 +19,18 @@ static void linear_angle(NJS_MKEY_A1 *keys, Uint32 index, Uint32 nb, Angle *out)
     /* @hack spelling: the divisor read from span at the index the test
      * gives, where an if would choose it */
     span[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_cmotion_data_info_.frame - (Float)key->keyframe,
+                       span[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_cmotion_data_info_.frame - (Float)key->keyframe) /
         span[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     s = 1.0F - t;
 #ifdef NONMATCHING
     /* SHC rounds next->key * t on its own, by FMUL. it then fuses
      * key->key * s into the sum by FMAC, which rounds once */
-    *out = (Angle)__builtin_fmaf((Float)key->key, s, (Float)next->key * t);
+    *out = (Angle)shz_fmaf((Float)key->key, s, (Float)next->key * t);
 #else
     *out = (Angle)(((Float)key->key * s) + ((Float)next->key * t));
 #endif
@@ -42,14 +47,18 @@ static void linear_vector(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
     /* @hack spelling: the divisor read from span at the index the test
      * gives, where an if would choose it */
     span[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_cmotion_data_info_.frame - (Float)key->keyframe,
+                       span[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_cmotion_data_info_.frame - (Float)key->keyframe) /
         span[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     s = 1.0F - t;
 #ifdef NONMATCHING
-    /* fused as linear_angle's sum is */
-    out[0] = __builtin_fmaf(key->key[0], s, next->key[0] * t);
-    out[1] = __builtin_fmaf(key->key[1], s, next->key[1] * t);
-    out[2] = __builtin_fmaf(key->key[2], s, next->key[2] * t);
+    (void)s;
+    shz_vec3_deref(out) = shz_vec3_lerp(shz_vec3_deref(key->key),
+                                        shz_vec3_deref(next->key), t);
 #else
     out[0] = (key->key[0] * s) + (next->key[0] * t);
     out[1] = (key->key[1] * s) + (next->key[1] * t);
@@ -76,8 +85,13 @@ static void overhauser_vector(NJS_MKEY_F *keys, Uint32 index, Uint32 nb,
     /* @hack spelling: the divisor read from span at the index the test
      * gives, where an if would choose it */
     span[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_cmotion_data_info_.frame - (Float)key->keyframe,
+                       span[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_cmotion_data_info_.frame - (Float)key->keyframe) /
         span[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     square = t * t;
     cube = square * t;
     w0 = ((2.0F * square) - t - cube) * 0.5F;
@@ -85,21 +99,11 @@ static void overhauser_vector(NJS_MKEY_F *keys, Uint32 index, Uint32 nb,
     w2 = (0.5F * t) - (1.5F * cube) + (2.0F * square);
     w3 = (cube - square) * 0.5F;
 #ifdef NONMATCHING
-    /* SHC rounds w1's product with key's on its own, by FMUL. it then adds
-     * w0's, w2's and w3's products to it in that order. each goes by an FMAC,
-     * which rounds once */
-    out[0] = __builtin_fmaf(
-        w3, after->key[0],
-        __builtin_fmaf(w2, next->key[0],
-                       __builtin_fmaf(w0, before->key[0], w1 * key->key[0])));
-    out[1] = __builtin_fmaf(
-        w3, after->key[1],
-        __builtin_fmaf(w2, next->key[1],
-                       __builtin_fmaf(w0, before->key[1], w1 * key->key[1])));
-    out[2] = __builtin_fmaf(
-        w3, after->key[2],
-        __builtin_fmaf(w2, next->key[2],
-                       __builtin_fmaf(w0, before->key[2], w1 * key->key[2])));
+    shz_vec3_deref(out) = shz_vec4_dot3(
+        shz_vec4_init(w0, w1, w2, w3),
+        shz_vec4_init(before->key[0], key->key[0], next->key[0], after->key[0]),
+        shz_vec4_init(before->key[1], key->key[1], next->key[1], after->key[1]),
+        shz_vec4_init(before->key[2], key->key[2], next->key[2], after->key[2]));
 #else
     out[0] = (w0 * before->key[0]) + (w1 * key->key[0]) + (w2 * next->key[0]) +
              (w3 * after->key[0]);

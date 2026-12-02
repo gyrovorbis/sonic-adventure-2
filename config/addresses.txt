@@ -39,6 +39,8 @@ sdk/shinobi/syIntIsr.src                         0xac004000                  1  
 src/system/rom_system.src                        0x8c001000                  1  anchor  RAM_SYSTEM            where the system keeps the boot ROM's system code, which rom_system_reload copies there
 # main memory's bounds
 engine/dc/crash.c                                0x0c000000                  1  anchor  MEMORY                main memory's start
+engine/dc/dcload.c                               0x8c004004                  1  anchor  DCLOAD_MAGIC_WORD     dcload's magic word, 0xdeadbeef while it is resident
+engine/dc/dcload.c                               0x8c004008                  1  anchor  DCLOAD_SYSCALL        dcload's syscall entry
 modules/shared/card_warning.c                    0x8c000000                  1  anchor  RAM                   main memory's start, through P1. a long of the mcwarn file below it is its text's offset in the file
 sdk/include/zam.h                                0x0c000000                  1  anchor  ZAM_SYSTEM_RAM        the bits that ZAM_SYSTEM_RAM_BITS picks of an address that reaches main memory
 sdk/ninja/njSystem.c                             0x8c000000                  1  anchor  RAM_P1                main memory's start, through P1, where _NJ_GO_TO_LOOP jumps

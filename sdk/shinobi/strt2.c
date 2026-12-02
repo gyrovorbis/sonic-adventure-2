@@ -4,6 +4,10 @@
 #include <sg_sysrt.h>
 #include <sg_xpt.h>
 
+#ifdef NONMATCHING
+#include "engine/dc/dcload.h"
+#endif
+
 /* the stack's lowest word, and the word past its top. _INIT fills the stack
  * with STACK_FILL, "SEGA" in memory order */
 #define STACK_BOTTOM ((Uint32 *)0x8c00c000)
@@ -22,6 +26,19 @@ void _FINISHLIBH(void);
 void _INITSCT(void);
 /* NOLINTEND(misc-use-internal-linkage) */
 
+#ifdef NONMATCHING
+static void __attribute__((noinline, noreturn)) dcload_main(void)
+{
+    dcload_print("trace: dcload_main\n");
+    _INITLIBH();
+    dcload_print("trace: _INITLIBH done\n");
+    main();
+    _FINISHLIBH();
+    for (;;) {
+    }
+}
+#endif
+
 void _INIT(void)
 {
     /* @hack redundant: version, a volatile local that holds the version
@@ -31,6 +48,12 @@ void _INIT(void)
     Uint32 *word;
 
     version = __0ShinobiVersion;
+#ifdef NONMATCHING
+    if (dcload_present()) {
+        _INITSCT();
+        dcload_run(dcload_main);
+    }
+#endif
     for (word = STACK_BOTTOM; word < STACK_TOP; word++) {
         *word = STACK_FILL;
     }

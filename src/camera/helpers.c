@@ -14,7 +14,7 @@
 
 #ifdef NONMATCHING
 /* this side turns a vector by zam_vec3_turn_yxz and zam_vec3_turn_zxy. for a
- * finite vector they give the shipped bits, as turn.h says */
+ * finite vector they come near the shipped floats, as turn.h says */
 #include "engine/dc/turn.h"
 #endif
 

@@ -2,7 +2,7 @@
 #include <float_bits.h>
 #include <mathf.h>
 
-float acosf(float x)
+float (acosf)(float x)
 {
     float result;
 

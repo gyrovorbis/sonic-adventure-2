@@ -53,17 +53,18 @@ void port_load(Uint8 flags);
  *
  * the split engages once ENGAGE_FRAMES held frames in a row would each have
  * fit both pictures with room to spare: each step with the frame's draw
- * inside a blank, which is a fifth longer under DISPLAY_PAL. a split frame
- * that runs late ends the split where another ran late within its last
- * SETTLE_FRAMES frames. the split then stays off for SETTLE_FRAMES frames,
- * and for twice as many at each end after, up to WAIT_MOST. a split that
- * lasts WAIT_MOST frames waits SETTLE_FRAMES again. so a scene the console
- * can't draw twice in a frame costs a late frame now and then, and otherwise
- * plays as shipped */
+ * inside a blank, which is a fifth longer under DISPLAY_PAL. the split ends
+ * where LATE_LIMIT of its frames run late within SETTLE_FRAMES split frames,
+ * so a lone late frame leaves it on. the split then stays off for SETTLE_FRAMES frames, and for twice as
+ * many at each end after, up to WAIT_MOST. a split that lasts SETTLE_FRAMES
+ * frames waits SETTLE_FRAMES again when it next ends. so a scene the console
+ * can't draw twice in a frame costs a few late frames now and then, and
+ * otherwise plays as shipped */
 #define HELD_BLANKS 2
 #define SPLIT_STEPS 2
 #define ENGAGE_FRAMES 3
 #define SETTLE_FRAMES 30
+#define LATE_LIMIT 3
 #define WAIT_MOST 480
 /* a loop's call after each step of a frame it may split, with the steps the
  * frame has taken and the draw that makes its picture. a null draw says the

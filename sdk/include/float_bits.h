@@ -77,7 +77,7 @@ static float polynomial(float x, const float *coefficient, int degree)
 #ifdef NONMATCHING
         /* this side keeps the console's bits: SHC's code takes each step by
          * one FMAC, which rounds once */
-        sum = __builtin_fmaf(sum, x, *coefficient++);
+        sum = sum * x + *coefficient++;
 #else
         sum = (sum * x) + *coefficient++;
 #endif

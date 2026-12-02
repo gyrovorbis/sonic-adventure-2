@@ -175,6 +175,11 @@ SH4ZAM_SOURCES := $(filter tools/sh4zam/source/sh4/%,$(SH4ZAM_FILES))
 DC_SH4ZAM_OBJ := $(patsubst tools/sh4zam/source/%,build/dc/sh4zam/%.o,$(basename $(SH4ZAM_SOURCES)))
 DC_SH4ZAM_C_OBJ := $(patsubst tools/sh4zam/source/%.c,build/dc/sh4zam/%.o,$(filter %.c,$(SH4ZAM_SOURCES)))
 DC_SH4ZAM_LIB := build/dc/sh4zam/libsh4zam.a
+# engine/dc/divide.S's wrappers of libgcc's divisions, which return 0 for a
+# divisor of 0 as SHC's runtime does. an archive, so that a link takes them
+# only where a wrapped call is still undefined
+DC_DIVIDE_LIB := build/dc/divide/libdivide.a
+DC_DIVIDE_WRAP := -Wl,--wrap=__udivsi3_i4i,--wrap=__sdivsi3_i4i
 # The original translation unit owns its data, including private tables the
 # compiler can fold. Only the disc-free census compiles it with layout bodies.
 DC_BODY_OBJ := $(filter $(DC_C_OBJ) $(DC_INLINE_OBJ),$(BODY_C:%.c=build/dc/%.o))
@@ -445,6 +450,10 @@ endif
 $(DC_SH4ZAM_LIB): $(DC_SH4ZAM_OBJ) build/dc/sh4zam/members.txt $(LD_ID)
 	@$(call status,ar,$@)
 	$(Q)mkdir -p $(@D) && rm -f $@ && $(SH_ELF)/bin/sh-elf-ar rcsD $@ $(DC_SH4ZAM_OBJ)
+$(DC_DIVIDE_LIB): engine/dc/divide.S $(GCC_ID) $(LD_ID)
+	@$(call status,ar,$@)
+	$(Q)mkdir -p $(@D) && $(SH_ELF)/bin/sh-elf-gcc $(filter -m%,$(GCC_TARGET)) -c $< -o $(@D)/divide.o && \
+		rm -f $@ && $(SH_ELF)/bin/sh-elf-ar rcsD $@ $(@D)/divide.o
 
 # Each image's census. GCC's link-time compile reads the intermediate code
 # of the image's objects whole, as config/gcc.mk's GCC_LTO_LINK has it, with
@@ -521,9 +530,9 @@ dc_lto_env := MAKEFLAGS= MFLAGS=
 endif
 endif
 dc_lto = $(dc_lto_prefix)$(dc_lto_env) MAKE=$(call quoted,$(MAKE)) LC_ALL=C $(SH_ELF)/bin/sh-elf-gcc $(GCC_LTO_LINK)
-dc_census = $(dc_lto) $(DC_RELOCATABLE) \
+dc_census = $(dc_lto) $(DC_RELOCATABLE) $(DC_DIVIDE_WRAP) \
 	$(addprefix -Wl$(comma)-T$(comma),$(DC_SCRIPT.$1)) -o $@ @$(@:.o=.in) \
-	$(DC_SH4ZAM_LIB) $(LIBGCC) > $(@:.o=.log) 2>&1 || (cat $(@:.o=.log); false)
+	$(DC_SH4ZAM_LIB) $(DC_DIVIDE_LIB) $(LIBGCC) > $(@:.o=.log) 2>&1 || (cat $(@:.o=.log); false)
 # The public links use the original bodies. Only objects and links reached
 # by a body source need a second output path for the disc-free check.
 dc_image_obj = $(if $(dc_checking),$(call dc_checked_objects,$(call dc_members,$1)),$(call dc_members,$1))

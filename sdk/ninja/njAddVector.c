@@ -2,6 +2,7 @@
 #include <ninja.h>
 
 #ifdef NONMATCHING
+#undef njAddVector
 /* this side keeps the console's bits. shz_vec3_add adds each of vs's components
  * to vd's, as the body's three FADDs do */
 void njAddVector(NJS_VECTOR *vd, NJS_VECTOR *vs)

@@ -2,7 +2,7 @@
 #include <float_bits.h>
 #include <mathf.h>
 
-float atan2f(float y, float x)
+float (atan2f)(float y, float x)
 {
     float result;
 

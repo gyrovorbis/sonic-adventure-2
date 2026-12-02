@@ -1499,7 +1499,11 @@ static Sint32 vertex_chunk_copy(Sint32 *dst, Sint32 *src, Uint32 color,
         *dst++ = *src++;
         *dst++ = *src++;
         src += NORMAL_WORDS;
+#ifdef NONMATCHING
+        SHZ_PREFETCH(src);
+#else
         prefetch(src);
+#endif
         *dst++ = color;
     }
     /* @hack spelling: the two assignments chained, where two statements would

@@ -57,8 +57,13 @@ Float njCnkGetSplineKFdata(NJS_MKEY_P *key, Uint32 index, Uint32 nbkeys,
     Float t;
 
     divisor[1] = (Float)(next->keyframe - at->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_shape_data_info_.frame - (Float)at->keyframe,
+                       divisor[(Sint32)(next->keyframe - at->keyframe) > 0]);
+#else
     t = (_nj_shape_data_info_.frame - (Float)at->keyframe) /
         divisor[(Sint32)(next->keyframe - at->keyframe) > 0];
+#endif
     out[0] = before->key;
     out[1] = at->key;
     out[2] = next->key;
@@ -77,8 +82,13 @@ Float njCnkGetLinearKFdata(NJS_MKEY_P *key, Uint32 index, Uint32 nbkeys,
     Float t;
 
     divisor[1] = (Float)(next->keyframe - at->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_shape_data_info_.frame - (Float)at->keyframe,
+                       divisor[(Sint32)(next->keyframe - at->keyframe) > 0]);
+#else
     t = (_nj_shape_data_info_.frame - (Float)at->keyframe) /
         divisor[(Sint32)(next->keyframe - at->keyframe) > 0];
+#endif
     out[0] = at->key;
     out[1] = next->key;
     return t;
@@ -95,8 +105,13 @@ Float njCnkGetLinearKFdataU(NJS_MKEY_P *key, Uint32 index, Uint32 nbkeys,
     Float t;
 
     divisor[1] = (Float)(next->keyframe - at->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_shape_data_info_.frame - (Float)at->keyframe,
+                       divisor[(Sint32)(next->keyframe - at->keyframe) > 0]);
+#else
     t = (_nj_shape_data_info_.frame - (Float)at->keyframe) /
         divisor[(Sint32)(next->keyframe - at->keyframe) > 0];
+#endif
     out[0] = at->key;
     out[1] = next->key;
     return t;
@@ -128,10 +143,9 @@ void njCnkInterpolatesF3(NJS_POINT3 *p1, NJS_POINT3 *p2, NJS_POINT3 *out,
     Float s = 1.0F - rate;
 
 #ifdef NONMATCHING
-    /* SHC rounds the product by rate and fuses the product by s into it. */
-    out->x = __builtin_fmaf(p1->x, s, p2->x * rate);
-    out->y = __builtin_fmaf(p1->y, s, p2->y * rate);
-    out->z = __builtin_fmaf(p1->z, s, p2->z * rate);
+    (void)s;
+    shz_vec3_deref(&out->x) =
+        shz_vec3_lerp(shz_vec3_deref(&p1->x), shz_vec3_deref(&p2->x), rate);
 #else
     /* @hack spelling: s first in x's product, where p1->x * s as in y's and
      * z's would do */
@@ -149,6 +163,18 @@ void njCnkInterpolatesNormal(NJS_VECTOR *v1, NJS_VECTOR *v2, Float *out,
     Float length2;
     Float scale;
 
+#ifdef NONMATCHING
+    shz_vec3_t blend =
+        shz_vec3_lerp(shz_vec3_deref(&v1->x), shz_vec3_deref(&v2->x), rate);
+
+    (void)s;
+    (void)scale;
+    length2 = shz_vec3_magnitude_sqr(blend);
+    shz_vec3_deref(out) =
+        length2 > MIN_LENGTH2
+            ? shz_vec3_scale(blend, shz_inv_sqrtf_fsrra(length2))
+            : shz_vec3_init(0.0F, 0.0F, 1.0F);
+#else
     /* @hack spelling: s first in x's product, where v1->x * s as in y's and
      * z's would do */
     out[0] = (s * v1->x) + (v2->x * rate);
@@ -165,6 +191,7 @@ void njCnkInterpolatesNormal(NJS_VECTOR *v1, NJS_VECTOR *v2, Float *out,
         out[1] = 0.0F;
         out[2] = 1.0F;
     }
+#endif
 }
 
 void njCnkInterpolatesSF3(NJS_POINT3 *p0, NJS_POINT3 *p1, NJS_POINT3 *p2,
@@ -178,9 +205,17 @@ void njCnkInterpolatesSF3(NJS_POINT3 *p0, NJS_POINT3 *p1, NJS_POINT3 *p2,
     Float wc = (0.5F * t) - (1.5F * t3) + (2.0F * t2);
     Float wd = (t3 - t2) * 0.5F;
 
+#ifdef NONMATCHING
+    shz_vec3_deref(&out->x) = shz_vec4_dot3(
+        shz_vec4_init(wa, wb, wc, wd),
+        shz_vec4_init(p0->x, p1->x, p2->x, p3->x),
+        shz_vec4_init(p0->y, p1->y, p2->y, p3->y),
+        shz_vec4_init(p0->z, p1->z, p2->z, p3->z));
+#else
     out->x = (p0->x * wa) + (p1->x * wb) + (p2->x * wc) + (p3->x * wd);
     out->y = (p0->y * wa) + (p1->y * wb) + (p2->y * wc) + (p3->y * wd);
     out->z = (p0->z * wa) + (p1->z * wb) + (p2->z * wc) + (p3->z * wd);
+#endif
 }
 
 void njCnkShapeData0(NJS_CNK_OBJECT *object)

@@ -28,6 +28,14 @@ float sqrtf(float x);
 #include <zam.h>
 #include <sh4zam/shz_scalar.h>
 
+#define acosf(...) shz_acosf(__VA_ARGS__)
+#define asinf(...) shz_asinf(__VA_ARGS__)
+#define atan2f(...) shz_atan2f(__VA_ARGS__)
+#define atanf(...) shz_atanf(__VA_ARGS__)
+#define logf(...) shz_logf(__VA_ARGS__)
+#define powf(...) shz_powf(__VA_ARGS__)
+#define memcpy(...) shz_memmove(__VA_ARGS__)
+
 /* the least magnitude from which no float holds a fraction, 2^23 */
 #define ZAM_FLOAT_WHOLE 0x1p23F
 /* on this side, a C call of floorf or ceilf runs zam_floorf or zam_ceilf
@@ -47,25 +55,13 @@ float sqrtf(float x);
  * exact floor or ceiling */
 ZAM_INLINE float zam_floorf(float x)
 {
-    float result;
-
-    if (!(__builtin_fabsf(x) < ZAM_FLOAT_WHOLE)) {
-        return x;
-    }
-    result = shz_floorf(x);
-    return result == 0.0F ? x * 0.0F : result;
+    return shz_floorf(x);
 }
 ZAM_ASSERT_COMPATIBLE(floorf);
 #define floorf(x) zam_floorf(x)
 ZAM_INLINE float zam_ceilf(float x)
 {
-    float result;
-
-    if (!(__builtin_fabsf(x) < ZAM_FLOAT_WHOLE)) {
-        return x;
-    }
-    result = shz_ceilf(x);
-    return result == 0.0F ? x * 0.0F : result;
+    return shz_ceilf(x);
 }
 ZAM_ASSERT_COMPATIBLE(ceilf);
 #define ceilf(x) zam_ceilf(x)

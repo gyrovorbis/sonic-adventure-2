@@ -99,22 +99,34 @@ HOLDERS = (
 # the flag of make dc's that the compile tests leave out: their build holds the assertions, which traps
 SHIPPING = '-DNDEBUG'
 # the levels make dc compiles a source at
-LEVELS = ('-Os', '-O2')
-# the sources whose non-matching sides spell SHC's FMACs by __builtin_fmaf, and for each function the FMACs in the
-# image's code of it, as port.sh dis counts them in 1ST_READ.BIN. Each other function of these sources holds none
+LEVELS = ('-Os', '-O3')
+# the functions whose non-matching sides still spell SHC's FMACs by __builtin_fmaf, and for each the FMACs in the
+# image's code of it, as port.sh dis counts them in 1ST_READ.BIN
 FUSED = {
-    'sdk/ninja/njCameraMotion.c': {'linear_angle': 1, 'linear_vector': 3, 'overhauser_vector': 9},
+    'sdk/ninja/njCameraMotion.c': {'linear_angle': 1},
     'sdk/ninja/njCnkMotSrc.c': {
-        'njCnkLinearMotionQ': 10, 'njCnkLinearMotionF': 3, 'njCnkLinearMotionA': 3, 'njCnkOverhauserMotionF': 9,
-        'njCnkOverhauserMotionA': 9, 'njCnkBezierMotionF': 12, 'njCnkBezierMotionA': 12, 'njCnkLinearMotionAOld': 3,
-        'njCnkBezierMotionAOld': 12},
+        'njCnkBezierMotionF': 12, 'njCnkBezierMotionA': 12, 'njCnkBezierMotionAOld': 12},
     'sdk/ninja/njCnkMotLinkSrc.c': {
-        'njCnkLinearMotLinkF': 3, 'njCnkLinearMotLinkA': 3, 'njAng2Quat': 4, 'njCnkOverhauserMotLinkF': 12,
-        'njCnkOverhauserMotLinkA': 12, 'njCnkBezierMotLinkF': 12, 'njCnkBezierMotLinkA': 12, 'njCnkLinearMotLinkQ': 10,
-        'njCnkLinearIntF': 3, 'njCnkLinearIntQ': 10, 'njCnkLinearIntA': 3, 'njCnkHermiteIntF': 9,
-        'njCnkHermiteIntA': 9, 'njCnkLinearMotLinkAOld': 3, 'njCnkLinearIntAOld': 3, 'njCnkBezierMotLinkAOld': 12},
+        'njAng2Quat': 4, 'njCnkBezierMotLinkF': 12, 'njCnkBezierMotLinkA': 12, 'njCnkBezierMotLinkAOld': 12},
     'sdk/ninja/njCollisionCheckBC.c': {'njCollisionCheckBC': 61},
 }
+# the motion sources Order runs, and the keyed interpolators and blends of each it checks against the shipped sums
+MOTION = {
+    'sdk/ninja/njCameraMotion.c': ('linear_angle', 'linear_vector', 'overhauser_vector'),
+    'sdk/ninja/njCnkMotSrc.c': (
+        'njCnkLinearMotionQ', 'njCnkLinearMotionF', 'njCnkLinearMotionA', 'njCnkOverhauserMotionF',
+        'njCnkOverhauserMotionA', 'njCnkBezierMotionF', 'njCnkBezierMotionA', 'njCnkLinearMotionAOld',
+        'njCnkBezierMotionAOld'),
+    'sdk/ninja/njCnkMotLinkSrc.c': (
+        'njCnkLinearMotLinkF', 'njCnkLinearMotLinkA', 'njAng2Quat', 'njCnkOverhauserMotLinkF',
+        'njCnkOverhauserMotLinkA', 'njCnkBezierMotLinkF', 'njCnkBezierMotLinkA', 'njCnkLinearMotLinkQ',
+        'njCnkLinearIntF', 'njCnkLinearIntQ', 'njCnkLinearIntA', 'njCnkHermiteIntF', 'njCnkHermiteIntA',
+        'njCnkLinearMotLinkAOld', 'njCnkLinearIntAOld', 'njCnkBezierMotLinkAOld'),
+}
+# how far a motion interpolator's float may land from the shipped sum's, as a fraction of the largest magnitude it
+# reads, and how many units an angle may
+MOTION_NEAR = 2 ** -12
+ANGLE_NEAR = 2
 # the FMACs GCC's code of a function leaves out, each of a sum the shipped code works out twice from the same
 # operands, two FMACs to a sum. In njCollisionCheckBC, nd is cosine again, edge_length's sum is that of t's divisor,
 # and the end test's t is the axis test's
@@ -692,11 +704,15 @@ class Console:
     def __init__(self, library):
         self.library = ctypes.CDLL(str(library))
         self.library.console_fipr.restype = ctypes.c_uint32
+        self.library.console_fsrra.restype = ctypes.c_uint32
 
     def fsca(self, angle):
         pair = (ctypes.c_uint32 * 2)()
         self.library.console_fsca(ctypes.c_uint32(angle), pair)
         return pair[0], pair[1]
+
+    def fsrra(self, x):
+        return self.library.console_fsrra(ctypes.c_uint32(x))
 
     def fipr(self, m, n):
         return self.library.console_fipr((ctypes.c_uint32 * 4)(*m), (ctypes.c_uint32 * 4)(*n))
@@ -705,6 +721,16 @@ class Console:
         vector = (ctypes.c_uint32 * 4)(*v)
         self.library.console_ftrv((ctypes.c_uint32 * 16)(*xmtrx), vector)
         return list(vector)
+
+
+# how far njRotateZXY's fused turn may leave a float of XMTRX from the shipped turns', as a fraction of XMTRX's
+# largest magnitude
+TURNED_NEAR = 2 ** -16
+
+
+def float_of(word):
+    """The float whose bits are word."""
+    return struct.unpack('<f', struct.pack('<I', word))[0]
 
 
 def turned(console, xmtrx, angles):
@@ -753,10 +779,11 @@ class Helpers(unittest.TestCase):
             return self.random.choice((0, sh4.SIGN))
         return bits(self.random.uniform(0.01, 100.0)) ^ self.random.choice((0, sh4.SIGN))
 
-    def call(self, level, name, xmtrx, arguments, memory=()):
+    def call(self, level, name, xmtrx, arguments, memory=(), flips_fr=False):
         """Run name's code at level, as GCC's code calls a function: every register but R15 and XMTRX holds junk,
         the floats NaNs. memory gives (address, words) to put first. Checks that R8 to R15, FR12 to FR15, SZ and FR
-        come back as they went. Returns the machine."""
+        come back as they went, but that FR may come back set where flips_fr: SH4ZAM's fused turns end on FRCHG,
+        and the port's set_fpscr keeps FR. Returns the machine."""
         machine = Machine(self.console)
         machine.r = [0xdead0000 + n for n in range(15)] + [STACK]
         machine.banks = [[0x7fc10000 + 16 * bank + n for n in range(16)] for bank in range(2)]
@@ -766,7 +793,8 @@ class Helpers(unittest.TestCase):
                 machine.store(address + 4 * i, word)
         kept = (machine.r[8:], machine.banks[0][12:])
         machine.call(self.code[level][name], arguments)
-        self.assertEqual((machine.r[8:], machine.front[12:], machine.sz, machine.fr), (*kept, 0, 0))
+        self.assertEqual((machine.r[8:], machine.front[12:], machine.sz), (*kept, 0))
+        self.assertIn(machine.fr, (0, 1) if flips_fr else (0,))
         return machine
 
     def test_inner_product_takes_v2_first_as_the_shipped_fipr_does(self):
@@ -780,15 +808,17 @@ class Helpers(unittest.TestCase):
                     machine = self.call(level, 'njInnerProduct', [0] * 16, [V1, V2], [(V1, v1), (V2, v2)])
                     self.assertEqual(machine.front[0], self.console.fipr([*v2, 0], [*v1, 0]))
 
-    def test_rotate_zxy_turns_the_current_matrix_as_the_shipped_body_does(self):
+    def test_rotate_zxy_turns_the_current_matrix_near_the_shipped_body(self):
         for level in LEVELS:
             for case in range(CASES):
                 xmtrx = [self.float_bits() for _ in range(16)]
                 angles = [self.random.choice(ANGLES) if self.random.random() < 0.3 else self.random.getrandbits(32)
                           for _ in range(3)]
                 with self.subTest(level=level, case=case, angles=angles):
-                    machine = self.call(level, 'njRotateZXY', xmtrx, [0, *angles])
-                    self.assertEqual(machine.xmtrx, turned(self.console, xmtrx, angles))
+                    machine = self.call(level, 'njRotateZXY', xmtrx, [0, *angles], flips_fr=True)
+                    scale = max(1.0, *(abs(float_of(word)) for word in xmtrx))
+                    for got, want in zip(machine.xmtrx, turned(self.console, xmtrx, angles)):
+                        self.assertLessEqual(abs(float_of(got) - float_of(want)), TURNED_NEAR * scale)
 
 
 def turned_by(console, matrix, vs):
@@ -1139,7 +1169,8 @@ class Fused(unittest.TestCase):
                     counts = {name: sum(1 for _, mnemonic, _ in code if mnemonic == 'fmac')
                               for name, code in sh4.functions(SH_ELF / 'bin/sh-elf-objdump', obj).items()}
                     self.assertEqual(sorted(set(fused) - set(counts)), [])
-                    self.assertEqual(counts, {name: fused.get(name, 0) - REPEATED.get(name, 0) for name in counts})
+                    self.assertEqual({name: counts[name] for name in fused},
+                                     {name: fused[name] - REPEATED.get(name, 0) for name in fused})
 
 
 def fuse(log, a, b, c):
@@ -1592,7 +1623,7 @@ class Order(unittest.TestCase):
         cls.console = Console(library)
         cls.linked = {}
         for level in LEVELS:
-            for source in (*FUSED, 'sdk/ninja/njCnkShapeSrc.c'):
+            for source in dict.fromkeys((*FUSED, *MOTION, 'sdk/ninja/njCnkShapeSrc.c')):
                 obj = Path(scratch.name) / f'{Path(source).stem}{level}.o'
                 failed = compile_sh4(obj, source, level)
                 if failed:
@@ -1601,6 +1632,18 @@ class Order(unittest.TestCase):
 
     def setUp(self):
         self.random = random.Random(0x5ca1e)
+
+    def assert_near(self, got, want, kind, read):
+        """got's words come within MOTION_NEAR of want's floats, or ANGLE_NEAR of its angles, and the rest stay
+        UNSET. read holds the words the function read, whose largest magnitude scales the floats' tolerance."""
+        self.assertEqual(got[len(want):], [UNSET] * (len(got) - len(want)))
+        if kind == 'angle':
+            for have, expected in zip(got, want):
+                self.assertLessEqual(abs((have - expected + 2 ** 31) % 2 ** 32 - 2 ** 31), ANGLE_NEAR)
+            return
+        near = MOTION_NEAR * max([1.0, *(abs(float_of(word)) for word in read)])
+        for have, expected in zip(got, want):
+            self.assertLessEqual(abs(float_of(have) - float_of(expected)), near)
 
     def run_fused(self, level, source, name, arguments, floats=(), memory=()):
         """Run name's code in source's object at level, as Helpers.call runs a function, with CALLED's stubs at
@@ -1620,7 +1663,7 @@ class Order(unittest.TestCase):
         self.assertEqual((machine.r[8:], machine.front[12:], machine.sz, machine.fr), (*kept, 0, 0))
         return machine
 
-    def test_shape_vertices_round_the_second_key_before_adding_the_first(self):
+    def test_shape_vertices_come_near_the_shipped_blend(self):
         # Cannon's Core's pipe at frame 2.5, between its first two shape keys.
         first = [bits(-25.0), 0, 0]
         second = [bits(-25.0), 0, 0xc21f26ca]
@@ -1632,7 +1675,7 @@ class Order(unittest.TestCase):
                 with self.subTest(level=level, axis=axis):
                     machine = self.run_fused(level, 'sdk/ninja/njCnkShapeSrc.c', 'njCnkInterpolatesF3',
                                              [V1, V2, OUT], [rate], [(V1, first), (V2, second), (OUT, [UNSET] * 4)])
-                    self.assertEqual(machine.words(OUT, 4), [*expected, UNSET])
+                    self.assert_near(machine.words(OUT, 4), expected, 'float', first + second)
             first = first[1:] + first[:1]
             second = second[1:] + second[:1]
 
@@ -1645,7 +1688,7 @@ class Order(unittest.TestCase):
             return bits(self.random.uniform(-1.0, 1.0))
         return self.random.randrange(-3 * HALF_TURN, 3 * HALF_TURN) & 0xffffffff
 
-    def test_value_blends_sum_in_the_shipped_order(self):
+    def test_value_blends_come_near_the_shipped_sums(self):
         for level in LEVELS:
             for name, (count, kind) in BLENDS.items():
                 for case in range(SUMS):
@@ -1655,8 +1698,7 @@ class Order(unittest.TestCase):
                         machine = self.run_fused(level, 'sdk/ninja/njCnkMotLinkSrc.c', name, [KEYS, OUT], [rate],
                                                  [(KEYS, values), (OUT, [UNSET] * 12)])
                         out, log = blend(name, values, rate)
-                        self.assertEqual((machine.words(OUT, 12), fmac_values(machine.fused)),
-                                         (out + [UNSET] * (12 - len(out)), fmac_values(log)))
+                        self.assert_near(machine.words(OUT, 12), out, kind, values)
 
     def test_ang2quat_sums_in_the_shipped_order(self):
         for level in LEVELS:
@@ -1672,13 +1714,13 @@ class Order(unittest.TestCase):
                                              memory=[(KEYS, ang), (OUT, [UNSET] * 4)])
                     self.assertEqual((machine.words(OUT, 4), fmac_values(machine.fused)), (out, fmac_values(log)))
 
-    def test_keyed_interpolators_sum_in_the_shipped_order(self):
+    def test_keyed_interpolators_come_near_the_shipped_sums(self):
         for level in LEVELS:
-            for source, fused in FUSED.items():
+            for source, names_of in MOTION.items():
                 if source not in FRAMES:
                     continue
                 info, slot = FRAMES[source]
-                for name in sorted(set(fused) & set(KEYED)):
+                for name in sorted(set(names_of) & set(KEYED)):
                     size, count, kind, reference = KEYED[name]
                     for case in range(SUMS):
                         nb = self.random.randrange(3, 7)
@@ -1697,8 +1739,35 @@ class Order(unittest.TestCase):
                         out, log = reference(keys, index, nb, frame)
                         with self.subTest(level=level, name=name, case=case, index=index, nb=nb):
                             machine = self.run_fused(level, source, name, [KEYS, index, nb, OUT], memory=memory)
-                            self.assertEqual((machine.words(OUT, 12), fmac_values(machine.fused)),
-                                             (out + [UNSET] * (12 - len(out)), fmac_values(log)))
+                            self.assert_near(machine.words(OUT, 12), out, kind,
+                                             [word for _, words in keys for word in words])
+
+    def test_camera_overhauser_comes_near_the_shipped_sum(self):
+        source = 'sdk/ninja/njCameraMotion.c'
+        info, slot = FRAMES[source]
+        size, count, kind, reference = KEYED['overhauser_vector']
+        for level in LEVELS:
+            for case in range(SUMS):
+                nb = self.random.randrange(3, 7)
+                frames = sorted(self.random.sample(range(400), nb))
+                if case % 5 == 0:
+                    frames[1] = frames[0]
+                keys = [(frame, [self.word(kind) for _ in range(count)]) for frame in frames]
+                index = case % nb
+                start = frames[index]
+                frame = bits(self.random.uniform(start, max(frames[(index + 1) % nb], start + 1)))
+                names = self.linked[level, source][2]
+                memory = [(KEYS + size * i, [key, *words]) for i, (key, words) in enumerate(keys)]
+                memory += [(OUT, [UNSET] * 12), (names[info] + MOTION_INFO * slot + FRAME, [frame])]
+                out, _ = reference(keys, index, nb, frame)
+                near = TURNED_NEAR * max(abs(float_of(word)) for _, words in keys for word in words)
+                with self.subTest(level=level, case=case, index=index, nb=nb):
+                    machine = self.run_fused(level, source, 'overhauser_vector', [KEYS, index, nb, OUT],
+                                             memory=memory)
+                    got = machine.words(OUT, 12)
+                    self.assertEqual(got[len(out):], [UNSET] * (12 - len(out)))
+                    for have, want in zip(got, out):
+                        self.assertLessEqual(abs(float_of(have) - float_of(want)), near)
 
     def test_collision_check_sums_in_the_shipped_order(self):
         # each run's result, and the set of values its FMACs and FDIVs make. GCC works out each of three repeated

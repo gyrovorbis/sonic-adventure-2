@@ -3,7 +3,7 @@
 #include <math.h>
 #include <mathf.h>
 
-double atan2(double y, double x)
+double (atan2)(double y, double x)
 {
     double result;
 

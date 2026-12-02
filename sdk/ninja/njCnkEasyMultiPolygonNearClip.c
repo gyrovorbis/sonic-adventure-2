@@ -89,9 +89,9 @@ Uint32 *njCnkEasyMultiPolygonNearClip(NJS_CNK_EASYMULTI_BUF *v0,
     dist_x = _nj_screen_.dist * _nj_scr_aspect_x_;
     dist_y = _nj_screen_.dist * _nj_scr_aspect_y_;
     cx = _nj_screen_.cx;
-    inv_dist_x = 1.0F / dist_x;
+    inv_dist_x = shz_invf_fsrra(dist_x);
     cy = _nj_screen_.cy;
-    inv_dist_y = 1.0F / dist_y;
+    inv_dist_y = shz_invf_fsrra(dist_y);
     tri[0].entry = v0;
     tri[0].x = (v0->x - cx) * v0->z * inv_dist_x;
     tri[0].y = (v0->y - cy) * v0->z * inv_dist_y;

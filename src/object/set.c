@@ -266,7 +266,7 @@ static Bool point_near_either(const Float *point, Float x, Float y, Float z,
         y -= py;
 #ifdef NONMATCHING
         /* SHC adds each square below by FMAC, which rounds the sum once */
-        x = __builtin_fmaf(y, y, x);
+        x = shz_fmaf(y, y, x);
 #else
         x += y * y;
 #endif
@@ -274,7 +274,7 @@ static Bool point_near_either(const Float *point, Float x, Float y, Float z,
             z -= pz;
 #ifdef NONMATCHING
             /* SHC adds this square by FMAC too */
-            x = __builtin_fmaf(z, z, x);
+            x = shz_fmaf(z, z, x);
 #else
             x += z * z;
 #endif
@@ -292,7 +292,7 @@ static Bool point_near_either(const Float *point, Float x, Float y, Float z,
         py -= *other++;
 #ifdef NONMATCHING
         /* SHC adds each square below by FMAC, which rounds the sum once */
-        sum = __builtin_fmaf(py, py, sum);
+        sum = shz_fmaf(py, py, sum);
 #else
         sum += py * py;
 #endif
@@ -306,7 +306,7 @@ static Bool point_near_either(const Float *point, Float x, Float y, Float z,
         /* the -= first, as SHC orders it, then the square added by FMAC, as SHC
          * adds it */
         pz -= *other;
-        sum = __builtin_fmaf(pz, pz, sum);
+        sum = shz_fmaf(pz, pz, sum);
 #else
         sum += (pz -= *other) * pz; /* NOLINT(clang-diagnostic-unsequenced) */
 #endif
@@ -345,7 +345,7 @@ static Bool point_near(const Float *point, Float x, Float y, Float z,
         y -= py;
 #ifdef NONMATCHING
         /* SHC adds each square below by FMAC, which rounds the sum once */
-        sum = __builtin_fmaf(y, y, sum);
+        sum = shz_fmaf(y, y, sum);
 #else
         sum += y * y;
 #endif
@@ -353,7 +353,7 @@ static Bool point_near(const Float *point, Float x, Float y, Float z,
             z -= pz;
 #ifdef NONMATCHING
             /* SHC adds this square by FMAC too */
-            sum = __builtin_fmaf(z, z, sum);
+            sum = shz_fmaf(z, z, sum);
 #else
             sum += z * z;
 #endif
@@ -949,7 +949,7 @@ static Bool placement_far_from_camera_by(struct task *task, Float range)
     dz = work->pos.z - camera_task_work->pos.z;
 #ifdef NONMATCHING
     /* SHC's sum: dy's square by FMUL, then dx's and dz's added by FMAC */
-    distance = __builtin_fmaf(dz, dz, __builtin_fmaf(dx, dx, dy * dy));
+    distance = shz_fmaf(dz, dz, shz_fmaf(dx, dx, dy * dy));
 #else
     distance = (dx * dx) + (dy * dy) + (dz * dz);
 #endif

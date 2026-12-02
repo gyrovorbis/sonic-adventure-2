@@ -40,12 +40,21 @@ void matrix_angles_xyz(const NJS_MATRIX matrix, Angle *ax, Angle *ay, Angle *az)
     Angle ang;
     Float sine;
     Float cosine;
+#ifdef NONMATCHING
+    shz_sincos_t sincos;
+#endif
 
     /* @hack spelling: az and ang set in one statement, where ang's
      * assignment and then *az = ang would do */
     *az = ang = ATAN2_ANGLE(matrix[1], matrix[0]);
+#ifdef NONMATCHING
+    sincos = shz_sincosu16((uint16_t)ang);
+    sine = sincos.sin;
+    cosine = sincos.cos;
+#else
     sine = njSin(ang);
     cosine = njCos(ang);
+#endif
     if (COSINE_LEADS(ang)) {
         ang = ATAN2_ANGLE(-(matrix[2] * cosine), matrix[0]);
         if (cosine < 0.0F) {
@@ -77,12 +86,21 @@ static void matrix_angles_xzy(const NJS_MATRIX matrix, Angle *ax, Angle *ay,
     Angle ang;
     Float sine;
     Float cosine;
+#ifdef NONMATCHING
+    shz_sincos_t sincos;
+#endif
 
     /* @hack spelling: ay and ang set in one statement, as in
      * matrix_angles_xyz, where two statements would do */
     *ay = ang = ATAN2_ANGLE(-matrix[2], matrix[0]);
+#ifdef NONMATCHING
+    sincos = shz_sincosu16((uint16_t)ang);
+    sine = sincos.sin;
+    cosine = sincos.cos;
+#else
     sine = njSin(ang);
     cosine = njCos(ang);
+#endif
     if (COSINE_LEADS(ang)) {
         ang = ATAN2_ANGLE(matrix[1] * cosine, matrix[0]);
         if (cosine < 0.0F) {
@@ -114,12 +132,21 @@ static void matrix_angles_yxz(const NJS_MATRIX matrix, Angle *ax, Angle *ay,
     Angle ang;
     Float sine;
     Float cosine;
+#ifdef NONMATCHING
+    shz_sincos_t sincos;
+#endif
 
     /* @hack spelling: az and ang set in one statement, as in
      * matrix_angles_xyz, where two statements would do */
     *az = ang = ATAN2_ANGLE(-matrix[4], matrix[5]);
+#ifdef NONMATCHING
+    sincos = shz_sincosu16((uint16_t)ang);
+    sine = sincos.sin;
+    cosine = sincos.cos;
+#else
     sine = njSin(ang);
     cosine = njCos(ang);
+#endif
     if (COSINE_LEADS(ang)) {
         ang = ATAN2_ANGLE(matrix[6] * cosine, matrix[5]);
         if (cosine < 0.0F) {
@@ -151,12 +178,21 @@ static void matrix_angles_zxy(const NJS_MATRIX matrix, Angle *ax, Angle *ay,
     Angle ang;
     Float sine;
     Float cosine;
+#ifdef NONMATCHING
+    shz_sincos_t sincos;
+#endif
 
     /* @hack spelling: ay and ang set in one statement, as in
      * matrix_angles_xyz, where two statements would do */
     *ay = ang = ATAN2_ANGLE(matrix[8], matrix[10]);
+#ifdef NONMATCHING
+    sincos = shz_sincosu16((uint16_t)ang);
+    sine = sincos.sin;
+    cosine = sincos.cos;
+#else
     sine = njSin(ang);
     cosine = njCos(ang);
+#endif
     if (COSINE_LEADS(ang)) {
         ang = ATAN2_ANGLE(-(matrix[9] * cosine), matrix[10]);
         if (cosine < 0.0F) {
@@ -244,6 +280,27 @@ Angle angle_interpolate(Angle from, Angle to, Float part, Float rest)
 Float point_segment_distance2(const NJS_POINT3 *point, const NJS_LINE *line,
                               NJS_POINT3 *nearest)
 {
+#ifdef NONMATCHING
+    shz_vec3_t from = shz_vec3_deref(&point->x);
+    shz_vec3_t start = shz_vec3_deref(&line->px);
+    shz_vec3_t vector = shz_vec3_deref(&line->vx);
+    shz_vec3_t near = start;
+    Float along = shz_vec3_dot(shz_vec3_sub(from, start), vector);
+    Float length2;
+
+    if (along > 0.0F) {
+        length2 = shz_vec3_magnitude_sqr(vector);
+        near = along >= length2
+                   ? shz_vec3_add(start, vector)
+                   : shz_vec3_add(start,
+                                  shz_vec3_scale(vector, shz_divf_fsrra(
+                                                             along, length2)));
+    }
+    if (nearest != NULL) {
+        shz_vec3_deref(&nearest->x) = near;
+    }
+    return shz_vec3_distance_sqr(from, near);
+#else
     NJS_VECTOR to_point;
     NJS_POINT3 end;
     NJS_POINT3 near;
@@ -302,11 +359,25 @@ Float point_segment_distance2(const NJS_POINT3 *point, const NJS_LINE *line,
         return (to_point.x * to_point.x) + (to_point.y * to_point.y) +
                (to_point.z * to_point.z);
     }
+#endif
 }
 
 Float point_plane_distance(const NJS_POINT3 *point, const NJS_PLANE *plane,
                            NJS_POINT3 *foot)
 {
+#ifdef NONMATCHING
+    shz_vec3_t from = shz_vec3_deref(&point->x);
+    shz_vec3_t normal = shz_vec3_deref(&plane->vx);
+    Float along =
+        shz_vec3_dot(shz_vec3_sub(from, shz_vec3_deref(&plane->px)), normal);
+    Float length2 = shz_vec3_magnitude_sqr(normal);
+
+    if (foot != NULL) {
+        shz_vec3_deref(&foot->x) = shz_vec3_sub(
+            from, shz_vec3_scale(normal, shz_divf_fsrra(along, length2)));
+    }
+    return along * njInvertSqrt(length2);
+#else
     NJS_VECTOR to_point;
     Float along;
     Float length2;
@@ -326,6 +397,7 @@ Float point_plane_distance(const NJS_POINT3 *point, const NJS_PLANE *plane,
         foot->z = point->z - (part * plane->vz);
     }
     return along * njInvertSqrt(length2);
+#endif
 }
 
 void fun_8c012960(void)

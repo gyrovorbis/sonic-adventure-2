@@ -2,7 +2,7 @@
 #include <float_bits.h>
 #include <mathf.h>
 
-float asinf(float x)
+float (asinf)(float x)
 {
     float result;
 

@@ -2,11 +2,11 @@
 #include <ninja.h>
 
 #ifdef NONMATCHING
-/* this side keeps the console's bits. it copies XMTRX as it is. m takes it by
- * pairs where m lies on an 8-byte boundary, else by single floats */
+/* this side keeps the console's bits. it copies XMTRX as it is, by pairs, so
+ * m must lie on 8 bytes */
 void njGetMatrix(NJS_MATRIX *m)
 {
-    shz_xmtrx_store_unaligned_4x4(*m);
+    shz_xmtrx_store_4x4((shz_mat4x4_t *)m);
 }
 #else
 /* clang-format off */

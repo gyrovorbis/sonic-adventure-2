@@ -2,6 +2,7 @@
 #include <ninja.h>
 
 #ifdef NONMATCHING
+#undef njSubVector
 /* this side keeps the console's bits. shz_vec3_sub subtracts each of vs's
  * components from vd's, as the body's three FSUBs do */
 void njSubVector(NJS_VECTOR *vd, NJS_VECTOR *vs)

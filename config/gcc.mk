@@ -27,9 +27,9 @@ SH4ZAM_INCLUDE := tools/sh4zam/include
 # No -D pins SHZ_BACKEND: a pin would take that back end under any model
 GCC_TARGET := -ml -m4-single-only
 # GCC may compute a sine or cosine by FSCA and a reciprocal square root by
-# FSRRA, the SH-4's approximations, only under unsafe math, which no compile
-# takes: SH4ZAM's SHZ_FAST_MATH gives it to a function it marks
+# FSRRA, the SH-4's approximations, under GCC_FAST_MATH's unsafe math
 GCC_TARGET += -mfsca -mfsrra
+#GCC_TARGET += -mno-auto-fipr # required for Oleg's souped up GCC17 for current bug workaround.
 # GCC reads the C as C17 with GNU's extensions. C23 reads a declaration
 # with an empty list as one of no parameters: sdk/include/gdci.h's
 # gdCiStopTr(), which gdci.c defines with one
@@ -81,19 +81,13 @@ GCC_AS_SHC += -fwrapv
 # sqrtf, which sdk/include/mathf.h makes GCC's builtin, is FSQRT alone,
 # with no call on its error path
 GCC_AS_SHC += -fno-math-errno
-# A product rounds before a sum takes it, but __builtin_fmaf's, which
-# fuses. SHC fuses some products into sums by FMAC, and tools/fmacs.py
-# lists each. GCC folds a constant expression to the float nearest its
-# value, as SHC does under -round=nearest (TOOLCHAIN.md#c-for-shc), so no
-# -frounding-math, which would leave 1.0F / 3.0F to an FDIV at run time
-GCC_AS_SHC += -ffp-contract=off
-# GCC_FUSING, which dc.mk gives a play source's compile after GCCFLAGS,
-# once tools/floats.py has rewritten its preprocessed C. GCC then fuses a
-# product into a sum by FMAC within one expression, where the product has
-# the sum's type, and the pass leaves it only the products SHC fuses
-# (PORTS.md#floats). The link-time compile keeps each function's own
-# contraction
-GCC_FUSING := -ffp-contract=on
+# GCC fuses any product into any sum by FMAC, within an expression or across
+# statements. tools/floats.py still rewrites a play source's C, whose wraps
+# no longer end contraction under GCC_FUSING. The link-time compile keeps
+# each function's own contraction
+GCC_FAST_MATH := -ffast-math
+GCC_AS_SHC += $(GCC_FAST_MATH)
+GCC_FUSING := -ffp-contract=fast
 # GCC_LAYOUT, how the tree's objects lay out what they hold. A structure's
 # member aligns to at most 4, as under SHC. NJS_MATRIX aligns to 8 under
 # GCC, as SH4ZAM's matrix does, so a structure that holds one keeps it on 8
@@ -111,29 +105,30 @@ GCC_LAYOUT := -fpack-struct=4
 # GCC doesn't know reaches it
 GCC_WARNINGS := -Wall -Wno-unused -Wno-missing-braces -Wno-address -Wno-int-in-bool-context -Wno-switch \
 	-Wno-unknown-pragmas -Werror
-# GCC_HOT, the sources GCC compiles at -O2: those whose game loops run each
-# frame for each vertex or each particle. No profile of a frame ranks them,
-# and one would add what it finds: the draws' share, and each scene's own.
-# jiggle_step, util.c's, calls njSin for each vertex of a jiggle's wave
-GCC_HOT := src/system/util.c
-# particle_draw_all divides twice for each particle, and calls njCalcPoint,
-# and njSin and njCos up to three times each
+# GCC_HOT, the sources GCC compiles at -O3: those whose loops run each frame
+# for each vertex, polygon, particle, object or collision, and the math they
+# call. No profile of a frame ranks them yet
+GCC_HOT := src/system/util.c src/system/math.c src/system/matrix.c src/system/vector.c
 GCC_HOT += src/effect/particle.c
-# $(call gcc_optimize,SOURCE) is SOURCE's level: -O2 for GCC_HOT's, -Os for
+GCC_HOT += src/player/player.c
+GCC_HOT += $(wildcard src/collision/*.c)
+GCC_HOT += engine/dc/turn.c engine/dc/xmtrx.c engine/dc/line.c
+GCC_HOT += $(wildcard sdk/ninja/njCnk*.c) $(wildcard sdk/ninja/njCalc*.c) $(wildcard sdk/ninja/njDraw*.c)
+# $(call gcc_optimize,SOURCE) is SOURCE's level: -O3 for GCC_HOT's, -Os for
 # the rest, whose smaller code leaves the images the most room in retail's
 # memory map. Where SHC takes -optimize=0, dc.mk gives GCC -O0 after either
 # level, so that GCC compiles that source unoptimized too
-gcc_optimize = $(if $(filter $(GCC_HOT),$1),-O2,-Os)
+gcc_optimize = $(if $(filter $(GCC_HOT),$1),-O3,-Os)
 # GCCFLAGS, GCC's flags for the tree's C, which dc.mk's gcc_flags follows
 # with a source's level
 GCCFLAGS = $(GCC_TARGET) $(GCC_ZEROS_IN_DATA) $(GCC_AS_SHC) $(GCC_LAYOUT) $(GCC_WARNINGS)
 # GCC_SH4ZAM_FLAGS, SH4ZAM's library's flags, which take neither of the
 # tree's sets: SHC never compiled the library, and its types keep the layout
 # their headers declare. A warning on its sources' lines fails as on a
-# game source's. Its C, complex and matrix math, compiles at -O2, as the hot
+# game source's. Its C, complex and matrix math, compiles at -O3, as the hot
 # set's does. Its C takes assert, memmove, INFINITY and isinf from the SDK's
 # headers, which define each for GCC alone (PORTS.md#sh4zam-and-the-runtime)
-GCC_SH4ZAM_FLAGS = $(GCC_TARGET) -O2 $(GCC_ZEROS_IN_DATA) $(GCC_WARNINGS) -Isdk/include
+GCC_SH4ZAM_FLAGS = $(GCC_TARGET) -O3 $(GCC_FAST_MATH) $(GCC_ZEROS_IN_DATA) $(GCC_WARNINGS) -Isdk/include
 # GCC_LTO, which each C object make dc compiles takes, unless GCC_DATA
 # lists its source: the object holds GCC's intermediate code beside its
 # own code. Each image's census compiles that code whole
@@ -227,11 +222,6 @@ CONTRACTS += sdk/runtime/__q_scpy.src:quick_strcpy1:abi
 # which the processor enters
 CONTRACTS += sdk/shinobi/syIntChkIsr.src:syIntBrkRteRte:abi sdk/shinobi/syIntIsr.src:syIntMasterISR:abi \
 	sdk/shinobi/syIntIsr.src:syIntMasterISR_2:abi
-# matrix_multiply_before returns with FPSCR.FR flipped, as SHC's expansion
-# does: its FRCHG makes the four products XMTRX. It pops FR12 to FR15 into
-# the bank FR then names, so a GCC caller finds what it kept there. GCC's
-# code names its registers by FR's bank, and keeps FR as it finds it
-CONTRACTS += $(foreach k,FR FR12 FR13 FR14 FR15,src/system/matrix.c:matrix_multiply_before:$k)
 # Each multi-light vertex body's first FIPR, of a light's direction and the
 # normal, takes FR7 times the 0 FLDI0 has put in FR11, which adds nothing
 # for a finite FR7. No caller passes an argument there, under SHC's

@@ -4,6 +4,10 @@
 #include <sg_xpt.h>
 #include <shinobi.h>
 
+#ifdef NONMATCHING
+#include "engine/dc/dcload.h"
+#endif
+
 /* the drive's commands, gdGdcReqCmd's cmd */
 #define CMD_PIOREAD 16
 #define CMD_DMAREAD 17
@@ -355,5 +359,10 @@ static const GD_DCF gdc_dcf = {
 
 GD_DCF *gdFsGetGdDcf(void)
 {
+#ifdef NONMATCHING
+    if (dcload_present()) {
+        return dcload_gd_dcf();
+    }
+#endif
     return (GD_DCF *)&gdc_dcf;
 }

@@ -1,6 +1,40 @@
-/* clang-format off */
 #ifdef DREAMCAST
 #include <ninja.h>
+
+#ifdef NONMATCHING
+/* what the shipped body writes to each float where the determinant is 0 */
+#define SINGULAR_FILL 3.4e38F
+
+/* this side inverts by SH4ZAM, which doesn't keep the console's bits. SH4ZAM
+ * divides by the determinant untested, so a determinant of 0 leaves no float
+ * finite. the first float tells, and this side then fills as the shipped body
+ * does. SH4ZAM's inverse clobbers XMTRX, which a matrix in memory gets back */
+Bool njInvertMatrix(NJS_MATRIX *m)
+{
+    SHZ_ALIGNAS(32) shz_mat4x4_t keep;
+    SHZ_ALIGNAS(32) shz_mat4x4_t inverse;
+    shz_mat4x4_t *source = m == NULL ? &keep : (shz_mat4x4_t *)m;
+    Bool invertible = TRUE;
+    int i;
+
+    shz_xmtrx_store_4x4(&keep);
+    shz_mat4x4_inverse(source, &inverse);
+    if (!(__builtin_fabsf(inverse.elem[0]) <= 0x1.fffffep127F)) {
+        for (i = 0; i < 16; i++) {
+            inverse.elem[i] = SINGULAR_FILL;
+        }
+        invertible = FALSE;
+    }
+    if (m == NULL) {
+        shz_xmtrx_load_4x4(&inverse);
+    } else {
+        shz_mat4x4_copy((shz_mat4x4_t *)m, &inverse);
+        shz_xmtrx_load_4x4(&keep);
+    }
+    return invertible;
+}
+#else
+/* clang-format off */
 
 /* the inverse is the adjugate over the determinant, which njDetMatrix gives.
  * each cofactor is a 3 by 3 determinant, a signed sum of six products. the
@@ -1042,5 +1076,6 @@ Bool njInvertMatrix(NJS_MATRIX *m)
         RTS
         MOV.L       @R15+,R14
 }
-#endif
 /* clang-format on */
+#endif
+#endif

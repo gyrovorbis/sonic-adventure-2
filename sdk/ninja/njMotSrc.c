@@ -88,8 +88,13 @@ static void linear_floats(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
     Float s;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motion_data_info_.frame - (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motion_data_info_.frame - (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     s = 1.0F - t;
     out[0] = (key->key[0] * s) + (next->key[0] * t);
     out[1] = (key->key[1] * s) + (next->key[1] * t);
@@ -107,8 +112,13 @@ static void linear_angles(NJS_MKEY_A *keys, Uint32 index, Uint32 nb, Angle *out)
     Float s;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motion_data_info_.frame - (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motion_data_info_.frame - (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     s = 1.0F - t;
     out[0] = (Angle)(((Float)key->key[0] * s) + ((Float)next->key[0] * t));
     out[1] = (Angle)(((Float)key->key[1] * s) + ((Float)next->key[1] * t));
@@ -135,8 +145,13 @@ static void overhauser_floats(NJS_MKEY_F *keys, Uint32 index, Uint32 nb,
     Float w3;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motion_data_info_.frame - (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motion_data_info_.frame - (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     t2 = t * t;
     t3 = t * t2;
     w0 = ((2.0F * t2) - t - t3) * 0.5F;
@@ -171,8 +186,13 @@ static void overhauser_angles(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
     Float w3;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motion_data_info_.frame - (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motion_data_info_.frame - (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     t2 = t * t;
     t3 = t * t2;
     w0 = ((2.0F * t2) - t - t3) * 0.5F;
@@ -334,8 +354,13 @@ static Float spline_key_data(NJS_MKEY_P *keys, Uint32 index, Uint32 nb,
     Float t;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_shape_data_info_.frame - (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_shape_data_info_.frame - (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     out[0] = before->key;
     out[1] = key->key;
     out[2] = next->key;
@@ -354,8 +379,13 @@ static Float linear_key_data(NJS_MKEY_P *keys, Uint32 index, Uint32 nb,
     Float t;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_shape_data_info_.frame - (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_shape_data_info_.frame - (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     out[0] = key->key;
     out[1] = next->key;
     return t;
@@ -960,8 +990,13 @@ static void linear_angles_short(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
     Angle z;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motion_data_info_.frame - (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motion_data_info_.frame - (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     s = 1.0F - t;
     x = next->key[0] - key->key[0];
     if (x > HALF_TURN) {

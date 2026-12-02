@@ -2,6 +2,7 @@
 #include <ninja.h>
 
 #ifdef NONMATCHING
+#undef njCalcVector
 /* store v in vd. while _nj_matrix_flag_ is set, scale v to unit length
  * first. the scale takes the FIPR, FSRRA and FMULs the body below runs */
 ZAM_INLINE void unit_store(shz_vec3_t v, NJS_VECTOR *vd)

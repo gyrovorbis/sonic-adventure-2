@@ -4,6 +4,10 @@
 #include <sg_xpt.h>
 #include <string.h>
 
+#ifdef NONMATCHING
+#include "engine/dc/dcload.h"
+#endif
+
 #define UTL_BUFFER_BYTES 64
 
 /* the record at UTL_ADDRESS, below the program. each _size field counts the
@@ -29,11 +33,21 @@ static const char *const utl_build =
 
 static struct utl_record *utl_record;
 
+#ifdef NONMATCHING
+/* under dcload, UTL_ADDRESS lies inside dcload's own memory, so the record
+ * lives here instead */
+static struct utl_record dcload_utl_record;
+#endif
+
 /* point utl_record at UTL_ADDRESS, and start the record there where its
  * magic is missing. a record that holds its magic keeps what it holds */
 static void utl_open(void)
 {
+#ifdef NONMATCHING
+    utl_record = dcload_present() ? &dcload_utl_record : UTL_ADDRESS;
+#else
     utl_record = UTL_ADDRESS;
+#endif
     if (utl_record->magic != UTL_MAGIC) {
         utl_record->magic = UTL_MAGIC;
         utl_record->flag = NTUTL_FLAG_INIT;

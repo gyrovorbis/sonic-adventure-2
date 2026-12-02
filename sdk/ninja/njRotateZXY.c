@@ -2,33 +2,15 @@
 #include <ninja.h>
 
 #ifdef NONMATCHING
-/* turn m in memory, out of line, so that the path for XMTRX needs no stack
- * frame */
-static void __attribute__((noinline)) turn_rows(NJS_MATRIX *m, Angle angx,
-                                                Angle angy, Angle angz)
-{
-    if (angy != 0) {
-        njRotateY(m, angy);
-    }
-    if (angx != 0) {
-        njRotateX(m, angx);
-    }
-    if (angz != 0) {
-        njRotateZ(m, angz);
-    }
-}
-
-/* this side keeps the console's bits. it makes njRotateY's, njRotateX's and
- * njRotateZ's turns, in that order. like the body, it skips a turn by 0 */
 void njRotateZXY(NJS_MATRIX *m, Angle angx, Angle angy, Angle angz)
 {
-    if (m != NULL) {
-        turn_rows(m, angx, angy, angz);
-        return;
+    if (m == NULL) {
+        shz_xmtrx_rotate_yxz_u16((uint16_t)angy, (uint16_t)angx,
+                                 (uint16_t)angz);
+    } else {
+        shz_mat4x4_rotate_yxz_u16((shz_mat4x4_t *)m, (uint16_t)angy,
+                                  (uint16_t)angx, (uint16_t)angz);
     }
-    zam_turn_nonzero(ZAM_Y, angy);
-    zam_turn_nonzero(ZAM_X, angx);
-    zam_turn_nonzero(ZAM_Z, angz);
 }
 #else
 /* clang-format off */

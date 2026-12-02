@@ -4,6 +4,16 @@
 /* the distance squared below which the two points count as one */
 #define SAME_POINT 0.025F
 
+#ifdef NONMATCHING
+#undef njDistanceP2P
+Float njDistanceP2P(NJS_POINT3 *p1, NJS_POINT3 *p2)
+{
+    Float d2 = shz_vec3_distance_sqr(shz_vec3_deref(&p1->x),
+                                     shz_vec3_deref(&p2->x));
+
+    return d2 < SAME_POINT ? 0.0F : shz_sqrtf(d2);
+}
+#else
 Float njDistanceP2P(NJS_POINT3 *p1, NJS_POINT3 *p2)
 {
     Float d2;
@@ -19,3 +29,4 @@ Float njDistanceP2P(NJS_POINT3 *p1, NJS_POINT3 *p2)
         return njSqrt(d2);
     }
 }
+#endif

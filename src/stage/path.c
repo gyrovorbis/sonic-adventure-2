@@ -241,7 +241,11 @@ Bool path_get_sample(struct path *path, struct path_sample *sample)
             }
         }
         segment_ends(path, i, ends);
+#ifdef NONMATCHING
+        part = shz_divf_fsrra(distance - sum, length);
+#else
         part = (distance - sum) / length;
+#endif
         sample->slope_x = ends[0].slope_x;
         sample->slope_z = ends[0].slope_z;
         sample->ang_x =
@@ -282,7 +286,11 @@ Bool path_get_sample(struct path *path, struct path_sample *sample)
             }
         }
         segment_ends(path, i, ends);
+#ifdef NONMATCHING
+        part = shz_divf_fsrra(distance - sum, length);
+#else
         part = (distance - sum) / length;
+#endif
         /* @hack spelling: rest, a local for 1 - part, where the sums below
          * would subtract in place */
         rest = 1.0F - part;

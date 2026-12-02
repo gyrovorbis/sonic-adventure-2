@@ -4,6 +4,10 @@
 #include <sg_xpt.h>
 #include <shinobi.h>
 
+#ifdef NONMATCHING
+#include "engine/dc/dcload.h"
+#endif
+
 #define PRESENT (-1)
 #define INITIALIZED (-1)
 #define UNAVAILABLE (-2)
@@ -141,7 +145,13 @@ Sint32 syExtChkInit(void)
         WRITE_DEVICE_WORDS(USB_BASE);
         ext_mmb_usb = PRESENT;
     }
+#ifdef NONMATCHING
+    /* under dcload, the LAN slot is dcload's Broadband Adapter, which the
+     * writes below would take from it */
+    if (!dcload_present() && ext_find_gaps(LAN_BASE) == TRUE) {
+#else
     if (ext_find_gaps(LAN_BASE) == TRUE) {
+#endif
         WRITE_DEVICE_WORDS(LAN_BASE);
         ext_lan = PRESENT;
     }

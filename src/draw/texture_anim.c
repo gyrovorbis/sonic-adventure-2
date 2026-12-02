@@ -73,13 +73,21 @@ void texture_anim_apply(NJS_CNK_MODEL *model, struct texture_anim *anim,
             step = frames;
             step = step * 2;
             step = frame % step;
+#ifdef NONMATCHING
+            phase = shz_divf_fsrra((Float)step, length);
+#else
             phase = (Float)step / length;
+#endif
             if (phase > 1.0F) {
                 phase = 2.0F - phase;
             }
         } else {
             step = frame % frames;
+#ifdef NONMATCHING
+            phase = shz_divf_fsrra((Float)step, length);
+#else
             phase = (Float)step / length;
+#endif
         }
         if (flags & TEXTURE_ANIM_STEPPED) {
             length = keys;
@@ -152,7 +160,11 @@ Uint32 texture_anim_key(NJS_CNK_MODEL *model, struct texture_anim *anim,
         end = src + size - UV_SHORTS;
         data += keys * size;
         while (end > src) {
+#ifdef NONMATCHING
+            SHZ_PREFETCH(src + UV_SHORTS);
+#else
             prefetch(src + UV_SHORTS);
+#endif
             dst++;
             *dst++ = *src++;
             *dst++ = *src++;
@@ -208,7 +220,11 @@ Uint32 texture_anim_blend(NJS_CNK_MODEL *model, struct texture_anim *anim,
         end -= UV_SHORTS;
         data += keys * size;
         while (end > src) {
+#ifdef NONMATCHING
+            SHZ_PREFETCH(src + UV_SHORTS);
+#else
             prefetch(src + UV_SHORTS);
+#endif
             dst++;
             *dst++ = (*src++ * rest) + (*next++ * fraction);
             *dst++ = (*src++ * rest) + (*next++ * fraction);
@@ -290,7 +306,11 @@ static Uint32 texture_anim_blend_lengths(NJS_CNK_MODEL *model,
         end -= UV_SHORTS;
         data += keys * size;
         while (end > src) {
+#ifdef NONMATCHING
+            SHZ_PREFETCH(src + UV_SHORTS);
+#else
             prefetch(src + UV_SHORTS);
+#endif
             dst++;
             *dst++ = (*src++ * rest) + (*next++ * fraction);
             *dst++ = (*src++ * rest) + (*next++ * fraction);
@@ -353,7 +373,11 @@ void texture_anim_scroll(NJS_CNK_MODEL *model, struct texture_anim *anim,
         end = src + size - UV_SHORTS;
         data += keys * size;
         while (end > src) {
+#ifdef NONMATCHING
+            SHZ_PREFETCH(src + UV_SHORTS);
+#else
             prefetch(src + UV_SHORTS);
+#endif
             dst++;
             *dst++ = *src++ + du;
             *dst++ = *src++ + dv;

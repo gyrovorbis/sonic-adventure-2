@@ -2,7 +2,7 @@
 #include <float_bits.h>
 #include <mathf.h>
 
-float logf(float x)
+float (logf)(float x)
 {
     float result;
 

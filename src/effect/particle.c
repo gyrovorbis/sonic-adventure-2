@@ -184,7 +184,12 @@ void particle_draw_quad(NJS_POINT3 *pos, Sint32 texid, Angle edge_angle,
             point.z = depth;
         } else {
             njCalcVector(NULL, &particle_quad_z, &dir);
+#ifdef NONMATCHING
+            point.z -=
+                depth * shz_vec3_magnitude_inv_fsrra(shz_vec3_deref(&dir));
+#else
             point.z -= depth / njScalor(&dir);
+#endif
         }
     }
     if (flags & PARTICLE_FRONT) {
@@ -193,7 +198,11 @@ void particle_draw_quad(NJS_POINT3 *pos, Sint32 texid, Angle edge_angle,
     /* @hack spelling: inv_z computed in each arm, where once before the if
      * would do */
     if (ang != 0 || edge_angle != QUARTER_TURN) {
+#ifdef NONMATCHING
+        inv_z = shz_invf_fsrra(z);
+#else
         inv_z = 1.0F / z;
+#endif
         rx = half_width * scale_x * inv_z;
         ry = -(half_height * scale_y * inv_z);
         if (size_limit > 0.0F && _builtin_fabsf(rx * ry) > size_limit) {
@@ -252,7 +261,11 @@ void particle_draw_quad(NJS_POINT3 *pos, Sint32 texid, Angle edge_angle,
             quad.y = cy + (point.y * inv_z * scale_y) - (dy * 0.5F);
         }
     } else {
+#ifdef NONMATCHING
+        inv_z = shz_invf_fsrra(z);
+#else
         inv_z = 1.0F / z;
+#endif
         /* @hack spelling: sx and sy scaled in steps, half_height first, where
          * sx = half_width * scale_x * inv_z and sy = -(half_height * scale_y *
          * inv_z) would do */
@@ -515,7 +528,11 @@ static void particle_draw_all(void)
     /* @hack spelling: the turned z axis kept in point, where a vector of its
      * own would do */
     njCalcVector(NULL, &particle_draw_z, &point);
+#ifdef NONMATCHING
+    depth_scale = shz_vec3_magnitude_inv_fsrra(shz_vec3_deref(&point));
+#else
     depth_scale = 1.0F / njScalor(&point);
+#endif
     draw_control_save();
     draw_control_clear(NJD_CONTROL_3D_OFFSET_MATERIAL);
     draw_control_set(NJD_CONTROL_3D_CONSTANT_MATERIAL);
@@ -584,7 +601,11 @@ static void particle_draw_all(void)
             }
             /* @hack spelling: z inverted in place, then copied to quad.z, where
              * quad.z = 1.0F / z would do */
+#ifdef NONMATCHING
+            z = shz_invf_fsrra(z);
+#else
             z = 1.0F / z;
+#endif
             quad.z = z;
             /* @bug arithmetic: divides by a point.z of 0. the test above
              * bounds z, not point.z, so under PARTICLE_FRONT or a depth_bias

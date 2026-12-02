@@ -5,7 +5,7 @@ console that does otherwise goes unseen.
 It knows the moves, loads and stores of MOV, MOV.L, MOVCA.L, FMOV and FMOV.S, with FPSCR.SZ deciding whether FMOV
 moves one float or a pair; MOVA, ADD, NEG, CMP/EQ, TST and DT; BT, BF, BT/S, BF/S, BRA, JSR and RTS, the last five with their
 delay slots; LDS and STS of FPUL, and STS.L and LDS.L of PR; FLDS and FSTS; FLDI0, FLDI1, FNEG, FMUL, FADD, FSUB, FDIV and FMAC;
-FSCA, FIPR and FTRV; FRCHG and FSCHG; and NOP. Any other instruction stops a run, and names itself. A call by JSR runs
+FSCA, FSRRA, FIPR and FTRV; FRCHG and FSCHG; and NOP. Any other instruction stops a run, and names itself. A call by JSR runs
 the function that starts at its target, of those a run is given, and RTS returns to PR.
 
 This model fixes FPSCR.RM = 1 and DN = 1. FMUL, FADD, FSUB, FDIV and FMAC round toward zero and flush denormals.
@@ -361,6 +361,10 @@ class Machine:
     def do_fsca(self, source, target):
         n = self.number(target)
         self.front[n], self.front[n + 1] = self.fpu.fsca(self.fpul)
+
+    def do_fsrra(self, target):
+        n = self.number(target)
+        self.front[n] = self.fpu.fsrra(self.front[n])
 
     def do_fipr(self, first, second):
         m, n = self.number(first), self.number(second)

@@ -10,6 +10,11 @@
 #define BOTH_SLOTS 3
 /* a third, to five decimal places */
 #define THIRD 0.33333F
+#ifdef NONMATCHING
+#define SPAN_DIV(n, d) shz_divf_fsrra(n, d)
+#else
+#define SPAN_DIV(n, d) ((n) / (d))
+#endif
 
 /* the member exports these functions and data, though no header of the SDK
  * declares them */
@@ -140,16 +145,20 @@ void njCnkLinearMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
     Float s;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motlink_data_info_[_nj_mot_current_data_].frame -
+                           (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motlink_data_info_[_nj_mot_current_data_].frame -
          (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     s = 1.0F - t;
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses each product by s
-     * into its sum by an FMAC */
-    out[0] = __builtin_fmaf(key->key[0], s, next->key[0] * t);
-    out[1] = __builtin_fmaf(key->key[1], s, next->key[1] * t);
-    out[2] = __builtin_fmaf(key->key[2], s, next->key[2] * t);
+    (void)s;
+    shz_vec3_deref(out) = shz_vec3_lerp(shz_vec3_deref(key->key),
+                                        shz_vec3_deref(next->key), t);
 #else
     out[0] = (key->key[0] * s) + (next->key[0] * t);
     out[1] = (key->key[1] * s) + (next->key[1] * t);
@@ -168,19 +177,27 @@ void njCnkLinearMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb, Angle *out)
     Float s;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motlink_data_info_[_nj_mot_current_data_].frame -
+                           (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motlink_data_info_[_nj_mot_current_data_].frame -
          (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     s = 1.0F - t;
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses each product by s
-     * into its sum by an FMAC */
-    out[0] =
-        (Angle)__builtin_fmaf((Float)key->key[0], s, (Float)next->key[0] * t);
-    out[1] =
-        (Angle)__builtin_fmaf((Float)key->key[1], s, (Float)next->key[1] * t);
-    out[2] =
-        (Angle)__builtin_fmaf((Float)key->key[2], s, (Float)next->key[2] * t);
+    {
+        shz_vec3_t blend = shz_vec3_lerp(
+            shz_vec3_init((Float)key->key[0], (Float)key->key[1], (Float)key->key[2]),
+            shz_vec3_init((Float)next->key[0], (Float)next->key[1], (Float)next->key[2]), t);
+
+        (void)s;
+        out[0] = (Angle)blend.x;
+        out[1] = (Angle)blend.y;
+        out[2] = (Angle)blend.z;
+    }
 #else
     out[0] = (Angle)(((Float)key->key[0] * s) + ((Float)next->key[0] * t));
     out[1] = (Angle)(((Float)key->key[1] * s) + ((Float)next->key[1] * t));
@@ -219,19 +236,34 @@ void njAng2Quat(const Angle *ang, Float *q, Sint32 zxy)
         about_y = ang[1];
         about_z = ang[2];
     }
+#ifdef NONMATCHING
+    {
+        shz_sincos_t z = shz_sincosu16((uint16_t)about_z);
+        shz_sincos_t y = shz_sincosu16((uint16_t)about_y);
+        shz_sincos_t x = shz_sincosu16((uint16_t)about_x);
+
+        c[0] = z.cos;
+        s[0] = z.sin;
+        c[1] = y.cos;
+        s[1] = y.sin;
+        c[2] = x.cos;
+        s[2] = x.sin;
+    }
+#else
     c[0] = njCos(about_z);
     s[0] = njSin(about_z);
     c[1] = njCos(about_y);
     s[1] = njSin(about_y);
     c[2] = njCos(about_x);
     s[2] = njSin(about_x);
+#endif
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code fuses the two products by
      * c[2] into the sum by FMACs */
     trace =
-        __builtin_fmaf(
+        shz_fmaf(
             c[2], c[0],
-            __builtin_fmaf(c[2], c[1], (c[0] * c[1]) - (s[0] * s[1] * s[2]))) +
+            shz_fmaf(c[2], c[1], (c[0] * c[1]) - (s[0] * s[1] * s[2]))) +
         1.0F;
 #else
     trace = (c[0] * c[1]) - (s[0] * s[1] * s[2]) + (c[2] * c[1]) +
@@ -245,7 +277,7 @@ void njAng2Quat(const Angle *ang, Float *q, Sint32 zxy)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code fuses the product by s[2]
      * into the sum by an FMAC */
-    numerator = __builtin_fmaf(s[2], c[0] + c[1], s[0] * s[1] * c[2]);
+    numerator = shz_fmaf(s[2], c[0] + c[1], s[0] * s[1] * c[2]);
 #else
     numerator = (s[2] * (c[0] + c[1])) + (s[0] * s[1] * c[2]);
 #endif
@@ -255,7 +287,7 @@ void njAng2Quat(const Angle *ang, Float *q, Sint32 zxy)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code fuses the product by s[0]
      * into the sum by an FMAC */
-    numerator = __builtin_fmaf(s[0], c[1] + c[2], c[0] * s[1] * s[2]);
+    numerator = shz_fmaf(s[0], c[1] + c[2], c[0] * s[1] * s[2]);
 #else
     numerator = (s[0] * (c[1] + c[2])) + (c[0] * s[1] * s[2]);
 #endif
@@ -283,9 +315,15 @@ void njCnkOverhauserMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb,
     Float s;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motlink_data_info_[_nj_mot_current_data_].frame -
+                           (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motlink_data_info_[_nj_mot_current_data_].frame -
          (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     t2 = t * t;
     t3 = t2 * t;
     wa = ((2.0F * t2) - t - t3) * 0.5F;
@@ -293,20 +331,11 @@ void njCnkOverhauserMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb,
     wc = (0.5F * t) - (1.5F * t3) + (2.0F * t2);
     wd = (t3 - t2) * 0.5F;
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses the products by wa,
-     * wc and wd into each sum by FMACs */
-    out[0] = __builtin_fmaf(
-        wd, after->key[0],
-        __builtin_fmaf(wc, next->key[0],
-                       __builtin_fmaf(wa, before->key[0], wb * key->key[0])));
-    out[1] = __builtin_fmaf(
-        wd, after->key[1],
-        __builtin_fmaf(wc, next->key[1],
-                       __builtin_fmaf(wa, before->key[1], wb * key->key[1])));
-    out[2] = __builtin_fmaf(
-        wd, after->key[2],
-        __builtin_fmaf(wc, next->key[2],
-                       __builtin_fmaf(wa, before->key[2], wb * key->key[2])));
+    shz_vec3_deref(&out[0]) = shz_vec4_dot3(
+            shz_vec4_init(wa, wb, wc, wd),
+            shz_vec4_init(before->key[0], key->key[0], next->key[0], after->key[0]),
+            shz_vec4_init(before->key[1], key->key[1], next->key[1], after->key[1]),
+            shz_vec4_init(before->key[2], key->key[2], next->key[2], after->key[2]));
 #else
     out[0] = (wa * before->key[0]) + (wb * key->key[0]) + (wc * next->key[0]) +
              (wd * after->key[0]);
@@ -318,14 +347,11 @@ void njCnkOverhauserMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb,
     t *= 0.5F;
     s = 0.5F - t;
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses each product by s
-     * into its sum by an FMAC */
-    out[LINK_TANGENTS] = __builtin_fmaf(next->key[0] - before->key[0], s,
-                                        (after->key[0] - key->key[0]) * t);
-    out[LINK_TANGENTS + 1] = __builtin_fmaf(next->key[1] - before->key[1], s,
-                                            (after->key[1] - key->key[1]) * t);
-    out[LINK_TANGENTS + 2] = __builtin_fmaf(next->key[2] - before->key[2], s,
-                                            (after->key[2] - key->key[2]) * t);
+    shz_vec3_deref(&out[LINK_TANGENTS]) = shz_vec4_dot3(
+            shz_vec4_init(-s, -t, s, t),
+            shz_vec4_init(before->key[0], key->key[0], next->key[0], after->key[0]),
+            shz_vec4_init(before->key[1], key->key[1], next->key[1], after->key[1]),
+            shz_vec4_init(before->key[2], key->key[2], next->key[2], after->key[2]));
 #else
     out[LINK_TANGENTS] = ((next->key[0] - before->key[0]) * s) +
                          ((after->key[0] - key->key[0]) * t);
@@ -357,9 +383,15 @@ void njCnkOverhauserMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
     Float s;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motlink_data_info_[_nj_mot_current_data_].frame -
+                           (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motlink_data_info_[_nj_mot_current_data_].frame -
          (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     t2 = t * t;
     t3 = t2 * t;
     wa = ((2.0F * t2) - t - t3) * 0.5F;
@@ -367,23 +399,17 @@ void njCnkOverhauserMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
     wc = (0.5F * t) - (1.5F * t3) + (2.0F * t2);
     wd = (t3 - t2) * 0.5F;
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses the products by wa,
-     * wc and wd into each sum by FMACs */
-    out[0] = (Angle)__builtin_fmaf(
-        wd, (Float)after->key[0],
-        __builtin_fmaf(wc, (Float)next->key[0],
-                       __builtin_fmaf(wa, (Float)before->key[0],
-                                      wb * (Float)key->key[0])));
-    out[1] = (Angle)__builtin_fmaf(
-        wd, (Float)after->key[1],
-        __builtin_fmaf(wc, (Float)next->key[1],
-                       __builtin_fmaf(wa, (Float)before->key[1],
-                                      wb * (Float)key->key[1])));
-    out[2] = (Angle)__builtin_fmaf(
-        wd, (Float)after->key[2],
-        __builtin_fmaf(wc, (Float)next->key[2],
-                       __builtin_fmaf(wa, (Float)before->key[2],
-                                      wb * (Float)key->key[2])));
+    {
+        shz_vec3_t blend = shz_vec4_dot3(
+            shz_vec4_init(wa, wb, wc, wd),
+            shz_vec4_init((Float)before->key[0], (Float)key->key[0], (Float)next->key[0], (Float)after->key[0]),
+            shz_vec4_init((Float)before->key[1], (Float)key->key[1], (Float)next->key[1], (Float)after->key[1]),
+            shz_vec4_init((Float)before->key[2], (Float)key->key[2], (Float)next->key[2], (Float)after->key[2]));
+
+        out[0] = (Angle)blend.x;
+        out[0 + 1] = (Angle)blend.y;
+        out[0 + 2] = (Angle)blend.z;
+    }
 #else
     out[0] = (Angle)((wa * (Float)before->key[0]) + (wb * (Float)key->key[0]) +
                      (wc * (Float)next->key[0]) + (wd * (Float)after->key[0]));
@@ -395,17 +421,23 @@ void njCnkOverhauserMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
     t *= 0.5F;
     s = 0.5F - t;
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses each product by s
-     * into its sum by an FMAC */
-    out[LINK_TANGENTS] =
-        (Angle)__builtin_fmaf((Float)(next->key[0] - before->key[0]), s,
-                              (Float)(after->key[0] - key->key[0]) * t);
-    out[LINK_TANGENTS + 1] =
-        (Angle)__builtin_fmaf((Float)(next->key[1] - before->key[1]), s,
-                              (Float)(after->key[1] - key->key[1]) * t);
-    out[LINK_TANGENTS + 2] =
-        (Angle)__builtin_fmaf((Float)(next->key[2] - before->key[2]), s,
-                              (Float)(after->key[2] - key->key[2]) * t);
+    {
+        shz_vec3_t blend = shz_vec3_add(
+            shz_vec3_scale(
+                shz_vec3_init((Float)(next->key[0] - before->key[0]),
+                              (Float)(next->key[1] - before->key[1]),
+                              (Float)(next->key[2] - before->key[2])),
+                s),
+            shz_vec3_scale(
+                shz_vec3_init((Float)(after->key[0] - key->key[0]),
+                              (Float)(after->key[1] - key->key[1]),
+                              (Float)(after->key[2] - key->key[2])),
+                t));
+
+        out[LINK_TANGENTS] = (Angle)blend.x;
+        out[LINK_TANGENTS + 1] = (Angle)blend.y;
+        out[LINK_TANGENTS + 2] = (Angle)blend.z;
+    }
 #else
     out[LINK_TANGENTS] = (Angle)(((Float)(next->key[0] - before->key[0]) * s) +
                                  ((Float)(after->key[0] - key->key[0]) * t));
@@ -462,12 +494,12 @@ void njCnkBezierMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
     if (!(span_before > 0.0F)) {
         span_before = 1.0F;
     }
-    t = (_nj_motlink_data_info_[_nj_mot_current_data_].frame -
-         (Float)key->keyframe) /
-        span;
+    t = SPAN_DIV(_nj_motlink_data_info_[_nj_mot_current_data_].frame -
+                     (Float)key->keyframe,
+                 span);
     third = span * THIRD;
-    after_weight = span / (span_after + span);
-    before_weight = span / (span_before + span);
+    after_weight = SPAN_DIV(span, span_after + span);
+    before_weight = SPAN_DIV(span, span_before + span);
     s = 1.0F - t;
     t2 = t * t;
     s2 = s * s;
@@ -481,14 +513,14 @@ void njCnkBezierMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
         for (i = 0; i < 3; i++) {
             d = next->key[i] - key->key[i];
             d_before = key->key[i] - before->key[i];
-            tangent = ((1.0F - before_weight) * d / span) +
-                      (before_weight * d_before / span_before);
-            next_tangent = ((before_weight + 1.0F) * d / span) -
-                           (before_weight * d_before / span_before);
+            tangent = SPAN_DIV((1.0F - before_weight) * d, span) +
+                      SPAN_DIV(before_weight * d_before, span_before);
+            next_tangent = SPAN_DIV((before_weight + 1.0F) * d, span) -
+                           SPAN_DIV(before_weight * d_before, span_before);
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the product
              * into the sum by an FMAC */
-            p1 = __builtin_fmaf(third, tangent, key->key[i]);
+            p1 = shz_fmaf(third, tangent, key->key[i]);
 #else
             p1 = key->key[i] + (third * tangent);
 #endif
@@ -496,10 +528,10 @@ void njCnkBezierMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the products
              * by b0, b2 and b3 into the sum by FMACs */
-            out[i] = __builtin_fmaf(
+            out[i] = shz_fmaf(
                 b3, next->key[i],
-                __builtin_fmaf(b2, p2,
-                               __builtin_fmaf(b0, key->key[i], b1 * p1)));
+                shz_fmaf(b2, p2,
+                               shz_fmaf(b0, key->key[i], b1 * p1)));
 #else
             out[i] = (b0 * key->key[i]) + (b1 * p1) + (b2 * p2) +
                      (b3 * next->key[i]);
@@ -509,14 +541,14 @@ void njCnkBezierMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
         for (i = 0; i < 3; i++) {
             d = next->key[i] - key->key[i];
             d_after = after->key[i] - next->key[i];
-            tangent = ((after_weight + 1.0F) * d / span) -
-                      (after_weight * d_after / span_after);
-            next_tangent = ((1.0F - after_weight) * d / span) +
-                           (after_weight * d_after / span_after);
+            tangent = SPAN_DIV((after_weight + 1.0F) * d, span) -
+                      SPAN_DIV(after_weight * d_after, span_after);
+            next_tangent = SPAN_DIV((1.0F - after_weight) * d, span) +
+                           SPAN_DIV(after_weight * d_after, span_after);
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the product
              * into the sum by an FMAC */
-            p1 = __builtin_fmaf(third, tangent, key->key[i]);
+            p1 = shz_fmaf(third, tangent, key->key[i]);
 #else
             p1 = key->key[i] + (third * tangent);
 #endif
@@ -524,10 +556,10 @@ void njCnkBezierMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the products
              * by b0, b2 and b3 into the sum by FMACs */
-            out[i] = __builtin_fmaf(
+            out[i] = shz_fmaf(
                 b3, next->key[i],
-                __builtin_fmaf(b2, p2,
-                               __builtin_fmaf(b0, key->key[i], b1 * p1)));
+                shz_fmaf(b2, p2,
+                               shz_fmaf(b0, key->key[i], b1 * p1)));
 #else
             out[i] = (b0 * key->key[i]) + (b1 * p1) + (b2 * p2) +
                      (b3 * next->key[i]);
@@ -538,14 +570,14 @@ void njCnkBezierMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
             d = next->key[i] - key->key[i];
             d_before = key->key[i] - before->key[i];
             d_after = after->key[i] - next->key[i];
-            tangent = ((1.0F - before_weight) * d / span) +
-                      (before_weight * d_before / span_before);
-            next_tangent = ((1.0F - after_weight) * d / span) +
-                           (after_weight * d_after / span_after);
+            tangent = SPAN_DIV((1.0F - before_weight) * d, span) +
+                      SPAN_DIV(before_weight * d_before, span_before);
+            next_tangent = SPAN_DIV((1.0F - after_weight) * d, span) +
+                           SPAN_DIV(after_weight * d_after, span_after);
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the product
              * into the sum by an FMAC */
-            p1 = __builtin_fmaf(third, tangent, key->key[i]);
+            p1 = shz_fmaf(third, tangent, key->key[i]);
 #else
             p1 = key->key[i] + (third * tangent);
 #endif
@@ -553,10 +585,10 @@ void njCnkBezierMotLinkF(NJS_MKEY_F *keys, Uint32 index, Uint32 nb, Float *out)
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the products
              * by b0, b2 and b3 into the sum by FMACs */
-            out[i] = __builtin_fmaf(
+            out[i] = shz_fmaf(
                 b3, next->key[i],
-                __builtin_fmaf(b2, p2,
-                               __builtin_fmaf(b0, key->key[i], b1 * p1)));
+                shz_fmaf(b2, p2,
+                               shz_fmaf(b0, key->key[i], b1 * p1)));
 #else
             out[i] = (b0 * key->key[i]) + (b1 * p1) + (b2 * p2) +
                      (b3 * next->key[i]);
@@ -609,12 +641,12 @@ void njCnkBezierMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb, Angle *out)
     if (!(span_before > 0.0F)) {
         span_before = 1.0F;
     }
-    t = (_nj_motlink_data_info_[_nj_mot_current_data_].frame -
-         (Float)key->keyframe) /
-        span;
+    t = SPAN_DIV(_nj_motlink_data_info_[_nj_mot_current_data_].frame -
+                     (Float)key->keyframe,
+                 span);
     third = span * THIRD;
-    after_weight = span / (span_after + span);
-    before_weight = span / (span_before + span);
+    after_weight = SPAN_DIV(span, span_after + span);
+    before_weight = SPAN_DIV(span, span_before + span);
     s = 1.0F - t;
     t2 = t * t;
     s2 = s * s;
@@ -628,14 +660,14 @@ void njCnkBezierMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb, Angle *out)
         for (i = 0; i < 3; i++) {
             d = (Float)(next->key[i] - key->key[i]);
             d_before = (Float)(key->key[i] - before->key[i]);
-            tangent = ((1.0F - before_weight) * d / span) +
-                      (before_weight * d_before / span_before);
-            next_tangent = ((before_weight + 1.0F) * d / span) -
-                           (before_weight * d_before / span_before);
+            tangent = SPAN_DIV((1.0F - before_weight) * d, span) +
+                      SPAN_DIV(before_weight * d_before, span_before);
+            next_tangent = SPAN_DIV((before_weight + 1.0F) * d, span) -
+                           SPAN_DIV(before_weight * d_before, span_before);
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the product
              * into the sum by an FMAC */
-            p1 = __builtin_fmaf(third, tangent, (Float)key->key[i]);
+            p1 = shz_fmaf(third, tangent, (Float)key->key[i]);
 #else
             p1 = (Float)key->key[i] + (third * tangent);
 #endif
@@ -643,10 +675,10 @@ void njCnkBezierMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb, Angle *out)
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the products
              * by b0, b2 and b3 into the sum by FMACs */
-            out[i] = (Angle)__builtin_fmaf(
+            out[i] = (Angle)shz_fmaf(
                 b3, (Float)next->key[i],
-                __builtin_fmaf(
-                    b2, p2, __builtin_fmaf(b0, (Float)key->key[i], b1 * p1)));
+                shz_fmaf(
+                    b2, p2, shz_fmaf(b0, (Float)key->key[i], b1 * p1)));
 #else
             out[i] = (Angle)((b0 * (Float)key->key[i]) + (b1 * p1) + (b2 * p2) +
                              (b3 * (Float)next->key[i]));
@@ -656,14 +688,14 @@ void njCnkBezierMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb, Angle *out)
         for (i = 0; i < 3; i++) {
             d = (Float)(next->key[i] - key->key[i]);
             d_after = (Float)(after->key[i] - next->key[i]);
-            tangent = ((after_weight + 1.0F) * d / span) -
-                      (after_weight * d_after / span_after);
-            next_tangent = ((1.0F - after_weight) * d / span) +
-                           (after_weight * d_after / span_after);
+            tangent = SPAN_DIV((after_weight + 1.0F) * d, span) -
+                      SPAN_DIV(after_weight * d_after, span_after);
+            next_tangent = SPAN_DIV((1.0F - after_weight) * d, span) +
+                           SPAN_DIV(after_weight * d_after, span_after);
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the product
              * into the sum by an FMAC */
-            p1 = __builtin_fmaf(third, tangent, (Float)key->key[i]);
+            p1 = shz_fmaf(third, tangent, (Float)key->key[i]);
 #else
             p1 = (Float)key->key[i] + (third * tangent);
 #endif
@@ -671,10 +703,10 @@ void njCnkBezierMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb, Angle *out)
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the products
              * by b0, b2 and b3 into the sum by FMACs */
-            out[i] = (Angle)__builtin_fmaf(
+            out[i] = (Angle)shz_fmaf(
                 b3, (Float)next->key[i],
-                __builtin_fmaf(
-                    b2, p2, __builtin_fmaf(b0, (Float)key->key[i], b1 * p1)));
+                shz_fmaf(
+                    b2, p2, shz_fmaf(b0, (Float)key->key[i], b1 * p1)));
 #else
             out[i] = (Angle)((b0 * (Float)key->key[i]) + (b1 * p1) + (b2 * p2) +
                              (b3 * (Float)next->key[i]));
@@ -685,14 +717,14 @@ void njCnkBezierMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb, Angle *out)
             d = (Float)(next->key[i] - key->key[i]);
             d_before = (Float)(key->key[i] - before->key[i]);
             d_after = (Float)(after->key[i] - next->key[i]);
-            tangent = ((1.0F - before_weight) * d / span) +
-                      (before_weight * d_before / span_before);
-            next_tangent = ((1.0F - after_weight) * d / span) +
-                           (after_weight * d_after / span_after);
+            tangent = SPAN_DIV((1.0F - before_weight) * d, span) +
+                      SPAN_DIV(before_weight * d_before, span_before);
+            next_tangent = SPAN_DIV((1.0F - after_weight) * d, span) +
+                           SPAN_DIV(after_weight * d_after, span_after);
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the product
              * into the sum by an FMAC */
-            p1 = __builtin_fmaf(third, tangent, (Float)key->key[i]);
+            p1 = shz_fmaf(third, tangent, (Float)key->key[i]);
 #else
             p1 = (Float)key->key[i] + (third * tangent);
 #endif
@@ -700,10 +732,10 @@ void njCnkBezierMotLinkA(NJS_MKEY_A *keys, Uint32 index, Uint32 nb, Angle *out)
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the products
              * by b0, b2 and b3 into the sum by FMACs */
-            out[i] = (Angle)__builtin_fmaf(
+            out[i] = (Angle)shz_fmaf(
                 b3, (Float)next->key[i],
-                __builtin_fmaf(
-                    b2, p2, __builtin_fmaf(b0, (Float)key->key[i], b1 * p1)));
+                shz_fmaf(
+                    b2, p2, shz_fmaf(b0, (Float)key->key[i], b1 * p1)));
 #else
             out[i] = (Angle)((b0 * (Float)key->key[i]) + (b1 * p1) + (b2 * p2) +
                              (b3 * (Float)next->key[i]));
@@ -727,18 +759,18 @@ void njCnkLinearMotLinkQ(NJS_MKEY_QUAT *keys, Uint32 index, Uint32 nb,
     Float scale;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motlink_data_info_[_nj_mot_current_data_].frame -
+                           (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motlink_data_info_[_nj_mot_current_data_].frame -
          (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     s = 1.0F - t;
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses the products of
-     * key->key[0], [2] and [3] with next's into the sum by FMACs */
-    dot = __builtin_fmaf(
-        key->key[3], next->key[3],
-        __builtin_fmaf(key->key[2], next->key[2],
-                       __builtin_fmaf(key->key[0], next->key[0],
-                                      key->key[1] * next->key[1])));
+    dot = shz_vec4_dot(shz_vec4_deref(key->key), shz_vec4_deref(next->key));
 #else
     dot = (key->key[0] * next->key[0]) + (key->key[1] * next->key[1]) +
           (key->key[2] * next->key[2]) + (key->key[3] * next->key[3]);
@@ -748,17 +780,15 @@ void njCnkLinearMotLinkQ(NJS_MKEY_QUAT *keys, Uint32 index, Uint32 nb,
         t *= -1.0F;
     }
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses each blend's product
-     * by s into its sum by an FMAC. it fuses the squares of out[1], out[3] and
-     * out[0] into their sum by FMACs */
-    out[0] = __builtin_fmaf(key->key[0], s, next->key[0] * t);
-    out[1] = __builtin_fmaf(key->key[1], s, next->key[1] * t);
-    out[2] = __builtin_fmaf(key->key[2], s, next->key[2] * t);
-    out[3] = __builtin_fmaf(key->key[3], s, next->key[3] * t);
-    length2 = __builtin_fmaf(
-        out[0], out[0],
-        __builtin_fmaf(out[3], out[3],
-                       __builtin_fmaf(out[1], out[1], out[2] * out[2])));
+    {
+        shz_vec4_t blend = shz_vec4_add(shz_vec4_scale(shz_vec4_deref(key->key), s),
+                                        shz_vec4_scale(shz_vec4_deref(next->key), t));
+
+        (void)length2;
+        (void)scale;
+        shz_vec4_deref(out) = shz_vec4_scale(
+            blend, shz_inv_sqrtf(shz_vec4_magnitude_sqr(blend)));
+    }
 #else
     out[0] = (key->key[0] * s) + (next->key[0] * t);
     out[1] = (key->key[1] * s) + (next->key[1] * t);
@@ -768,12 +798,12 @@ void njCnkLinearMotLinkQ(NJS_MKEY_QUAT *keys, Uint32 index, Uint32 nb,
      * its own, where one expression would give scale */
     length2 = (out[0] * out[0]) + (out[1] * out[1]) + (out[2] * out[2]) +
               (out[3] * out[3]);
-#endif
     scale = 1.0F / _builtin_sqrtf(length2);
     out[0] *= scale;
     out[1] *= scale;
     out[2] *= scale;
     out[3] *= scale;
+#endif
 }
 
 void njCnkLinearIntF(const Float *values, Float *out, Float rate)
@@ -783,11 +813,9 @@ void njCnkLinearIntF(const Float *values, Float *out, Float rate)
     Float s = 1.0F - rate;
 
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses out[0]'s product by
-     * t into its sum by an FMAC. it fuses the other two sums' products by s */
-    out[0] = __builtin_fmaf(values[LINK_VALUE(1)], t, values[0] * s);
-    out[1] = __builtin_fmaf(values[1], s, values[LINK_VALUE(1) + 1] * t);
-    out[2] = __builtin_fmaf(values[2], s, values[LINK_VALUE(1) + 2] * t);
+    (void)s;
+    shz_vec3_deref(out) = shz_vec3_lerp(shz_vec3_deref(values),
+                                        shz_vec3_deref(&values[LINK_VALUE(1)]), t);
 #else
     out[0] = (values[0] * s) + (values[LINK_VALUE(1)] * t);
     out[1] = (values[1] * s) + (values[LINK_VALUE(1) + 1] * t);
@@ -805,13 +833,7 @@ void njCnkLinearIntQ(const Float *values, Float *out, Float rate)
     Float scale;
 
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses the products of
-     * values[1], [3] and [0] with slot 1's into the sum by FMACs */
-    dot = __builtin_fmaf(
-        values[0], values[LINK_QUA(1)],
-        __builtin_fmaf(values[3], values[LINK_QUA(1) + 3],
-                       __builtin_fmaf(values[1], values[LINK_QUA(1) + 1],
-                                      values[2] * values[LINK_QUA(1) + 2])));
+    dot = shz_vec4_dot(shz_vec4_deref(values), shz_vec4_deref(&values[LINK_QUA(1)]));
 #else
     dot = (values[0] * values[LINK_QUA(1)]) +
           (values[1] * values[LINK_QUA(1) + 1]) +
@@ -823,17 +845,15 @@ void njCnkLinearIntQ(const Float *values, Float *out, Float rate)
         t *= -1.0F;
     }
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses out[0]'s product by
-     * t into its sum by an FMAC. it fuses the other blends' products by s. it
-     * fuses the squares of out[1], out[3] and out[0] into their sum */
-    out[0] = __builtin_fmaf(values[LINK_QUA(1)], t, values[0] * s);
-    out[1] = __builtin_fmaf(values[1], s, values[LINK_QUA(1) + 1] * t);
-    out[2] = __builtin_fmaf(values[2], s, values[LINK_QUA(1) + 2] * t);
-    out[3] = __builtin_fmaf(values[3], s, values[LINK_QUA(1) + 3] * t);
-    length2 = __builtin_fmaf(
-        out[0], out[0],
-        __builtin_fmaf(out[3], out[3],
-                       __builtin_fmaf(out[1], out[1], out[2] * out[2])));
+    {
+        shz_vec4_t blend = shz_vec4_add(shz_vec4_scale(shz_vec4_deref(values), s),
+                                        shz_vec4_scale(shz_vec4_deref(&values[LINK_QUA(1)]), t));
+
+        (void)length2;
+        (void)scale;
+        shz_vec4_deref(out) = shz_vec4_scale(
+            blend, shz_inv_sqrtf(shz_vec4_magnitude_sqr(blend)));
+    }
 #else
     out[0] = (values[0] * s) + (values[LINK_QUA(1)] * t);
     out[1] = (values[1] * s) + (values[LINK_QUA(1) + 1] * t);
@@ -843,12 +863,12 @@ void njCnkLinearIntQ(const Float *values, Float *out, Float rate)
      * its own, where one expression would give scale */
     length2 = (out[0] * out[0]) + (out[1] * out[1]) + (out[2] * out[2]) +
               (out[3] * out[3]);
-#endif
     scale = 1.0F / _builtin_sqrtf(length2);
     out[0] *= scale;
     out[1] *= scale;
     out[2] *= scale;
     out[3] *= scale;
+#endif
 }
 
 void njCnkLinearIntA(const Angle *values, Angle *out, Float rate)
@@ -858,14 +878,16 @@ void njCnkLinearIntA(const Angle *values, Angle *out, Float rate)
     Float s = 1.0F - rate;
 
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses out[0]'s product by
-     * t into its sum by an FMAC. it fuses the other two sums' products by s */
-    out[0] = (Angle)__builtin_fmaf((Float)values[LINK_VALUE(1)], t,
-                                   (Float)values[0] * s);
-    out[1] = (Angle)__builtin_fmaf((Float)values[1], s,
-                                   (Float)values[LINK_VALUE(1) + 1] * t);
-    out[2] = (Angle)__builtin_fmaf((Float)values[2], s,
-                                   (Float)values[LINK_VALUE(1) + 2] * t);
+    {
+        shz_vec3_t blend = shz_vec3_lerp(
+            shz_vec3_init((Float)values[0], (Float)values[1], (Float)values[2]),
+            shz_vec3_init((Float)(&values[LINK_VALUE(1)])[0], (Float)(&values[LINK_VALUE(1)])[1], (Float)(&values[LINK_VALUE(1)])[2]), t);
+
+        (void)s;
+        out[0] = (Angle)blend.x;
+        out[1] = (Angle)blend.y;
+        out[2] = (Angle)blend.z;
+    }
 #else
     out[0] =
         (Angle)(((Float)values[0] * s) + ((Float)values[LINK_VALUE(1)] * t));
@@ -893,24 +915,11 @@ void njCnkHermiteIntF(const Float *values, Float *out, Float rate)
     h2 = rate - (2.0F * t2) + t3;
     h3 = t3 - t2;
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses out[0]'s products by
-     * h1, h3 and h0 into its sum by FMACs. it fuses the other two sums'
-     * products by h0, h2 and h3 */
-    out[0] = __builtin_fmaf(
-        h0, values[0],
-        __builtin_fmaf(h3, values[LINK_VALUE(1) + LINK_TANGENTS],
-                       __builtin_fmaf(h1, values[LINK_VALUE(1)],
-                                      h2 * values[LINK_TANGENTS])));
-    out[1] = __builtin_fmaf(
-        h3, values[LINK_VALUE(1) + (LINK_TANGENTS + 1)],
-        __builtin_fmaf(
-            h2, values[LINK_TANGENTS + 1],
-            __builtin_fmaf(h0, values[1], h1 * values[LINK_VALUE(1) + 1])));
-    out[2] = __builtin_fmaf(
-        h3, values[LINK_VALUE(1) + (LINK_TANGENTS + 2)],
-        __builtin_fmaf(
-            h2, values[LINK_TANGENTS + 2],
-            __builtin_fmaf(h0, values[2], h1 * values[LINK_VALUE(1) + 2])));
+    shz_vec3_deref(&out[0]) = shz_vec4_dot3(
+            shz_vec4_init(h0, h1, h2, h3),
+            shz_vec4_init(values[0], values[LINK_VALUE(1) + 0], values[LINK_TANGENTS + 0], values[LINK_VALUE(1) + LINK_TANGENTS + 0]),
+            shz_vec4_init(values[1], values[LINK_VALUE(1) + 1], values[LINK_TANGENTS + 1], values[LINK_VALUE(1) + LINK_TANGENTS + 1]),
+            shz_vec4_init(values[2], values[LINK_VALUE(1) + 2], values[LINK_TANGENTS + 2], values[LINK_VALUE(1) + LINK_TANGENTS + 2]));
 #else
     out[0] = (h0 * values[0]) + (h1 * values[LINK_VALUE(1)]) +
              (h2 * values[LINK_TANGENTS]) +
@@ -941,24 +950,17 @@ void njCnkHermiteIntA(const Angle *values, Angle *out, Float rate)
     h2 = rate - (2.0F * t2) + t3;
     h3 = t3 - t2;
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses out[0]'s products by
-     * h1, h3 and h0 into its sum by FMACs. it fuses the other two sums'
-     * products by h0, h2 and h3 */
-    out[0] = (Angle)__builtin_fmaf(
-        h0, (Float)values[0],
-        __builtin_fmaf(h3, (Float)values[LINK_VALUE(1) + LINK_TANGENTS],
-                       __builtin_fmaf(h1, (Float)values[LINK_VALUE(1)],
-                                      h2 * (Float)values[LINK_TANGENTS])));
-    out[1] = (Angle)__builtin_fmaf(
-        h3, (Float)values[LINK_VALUE(1) + (LINK_TANGENTS + 1)],
-        __builtin_fmaf(h2, (Float)values[LINK_TANGENTS + 1],
-                       __builtin_fmaf(h0, (Float)values[1],
-                                      h1 * (Float)values[LINK_VALUE(1) + 1])));
-    out[2] = (Angle)__builtin_fmaf(
-        h3, (Float)values[LINK_VALUE(1) + (LINK_TANGENTS + 2)],
-        __builtin_fmaf(h2, (Float)values[LINK_TANGENTS + 2],
-                       __builtin_fmaf(h0, (Float)values[2],
-                                      h1 * (Float)values[LINK_VALUE(1) + 2])));
+    {
+        shz_vec3_t blend = shz_vec4_dot3(
+            shz_vec4_init(h0, h1, h2, h3),
+            shz_vec4_init((Float)values[0], (Float)values[LINK_VALUE(1) + 0], (Float)values[LINK_TANGENTS + 0], (Float)values[LINK_VALUE(1) + LINK_TANGENTS + 0]),
+            shz_vec4_init((Float)values[1], (Float)values[LINK_VALUE(1) + 1], (Float)values[LINK_TANGENTS + 1], (Float)values[LINK_VALUE(1) + LINK_TANGENTS + 1]),
+            shz_vec4_init((Float)values[2], (Float)values[LINK_VALUE(1) + 2], (Float)values[LINK_TANGENTS + 2], (Float)values[LINK_VALUE(1) + LINK_TANGENTS + 2]));
+
+        out[0] = (Angle)blend.x;
+        out[0 + 1] = (Angle)blend.y;
+        out[0 + 2] = (Angle)blend.z;
+    }
 #else
     out[0] =
         (Angle)((h0 * (Float)values[0]) + (h1 * (Float)values[LINK_VALUE(1)]) +
@@ -1369,9 +1371,15 @@ void njCnkLinearMotLinkAOld(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
     Angle z;
 
     divisor[1] = (Float)(next->keyframe - key->keyframe);
+#ifdef NONMATCHING
+    t = shz_divf_fsrra(_nj_motlink_data_info_[_nj_mot_current_data_].frame -
+                           (Float)key->keyframe,
+                       divisor[(Sint32)(next->keyframe - key->keyframe) > 0]);
+#else
     t = (_nj_motlink_data_info_[_nj_mot_current_data_].frame -
          (Float)key->keyframe) /
         divisor[(Sint32)(next->keyframe - key->keyframe) > 0];
+#endif
     s = 1.0F - t;
     x = next->key[0] - key->key[0];
     if (x > HALF_TURN) {
@@ -1395,11 +1403,16 @@ void njCnkLinearMotLinkAOld(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
     }
     z += key->key[2];
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses each product by s
-     * into its sum by an FMAC */
-    out[0] = (Angle)__builtin_fmaf((Float)key->key[0], s, (Float)x * t);
-    out[1] = (Angle)__builtin_fmaf((Float)key->key[1], s, (Float)y * t);
-    out[2] = (Angle)__builtin_fmaf((Float)key->key[2], s, (Float)z * t);
+    {
+        shz_vec3_t blend = shz_vec3_lerp(
+            shz_vec3_init((Float)key->key[0], (Float)key->key[1], (Float)key->key[2]),
+            shz_vec3_init((Float)x, (Float)y, (Float)z), t);
+
+        (void)s;
+        out[0] = (Angle)blend.x;
+        out[1] = (Angle)blend.y;
+        out[2] = (Angle)blend.z;
+    }
 #else
     out[0] = (Angle)(((Float)key->key[0] * s) + ((Float)x * t));
     out[1] = (Angle)(((Float)key->key[1] * s) + ((Float)y * t));
@@ -1440,11 +1453,16 @@ void njCnkLinearIntAOld(const Angle *values, Angle *out, Float rate)
     }
     z += values[2];
 #ifdef NONMATCHING
-    /* this side keeps the console's bits. SHC's code fuses each product by s
-     * into its sum by an FMAC */
-    out[0] = (Angle)__builtin_fmaf((Float)values[0], s, (Float)x * t);
-    out[1] = (Angle)__builtin_fmaf((Float)values[1], s, (Float)y * t);
-    out[2] = (Angle)__builtin_fmaf((Float)values[2], s, (Float)z * t);
+    {
+        shz_vec3_t blend = shz_vec3_lerp(
+            shz_vec3_init((Float)values[0], (Float)values[1], (Float)values[2]),
+            shz_vec3_init((Float)x, (Float)y, (Float)z), t);
+
+        (void)s;
+        out[0] = (Angle)blend.x;
+        out[1] = (Angle)blend.y;
+        out[2] = (Angle)blend.z;
+    }
 #else
     out[0] = (Angle)(((Float)values[0] * s) + ((Float)x * t));
     out[1] = (Angle)(((Float)values[1] * s) + ((Float)y * t));
@@ -1502,12 +1520,12 @@ void njCnkBezierMotLinkAOld(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
     if (!(span_before > 0.0F)) {
         span_before = 1.0F;
     }
-    t = (_nj_motlink_data_info_[_nj_mot_current_data_].frame -
-         (Float)key->keyframe) /
-        span;
+    t = SPAN_DIV(_nj_motlink_data_info_[_nj_mot_current_data_].frame -
+                     (Float)key->keyframe,
+                 span);
     third = span * THIRD;
-    after_weight = span / (span_after + span);
-    before_weight = span / (span_before + span);
+    after_weight = SPAN_DIV(span, span_after + span);
+    before_weight = SPAN_DIV(span, span_before + span);
     s = 1.0F - t;
     t2 = t * t;
     s2 = s * s;
@@ -1534,14 +1552,14 @@ void njCnkBezierMotLinkAOld(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
             } else if (d_before <= -HALF_TURN_F) {
                 d_before += TURN_F;
             }
-            tangent = ((1.0F - before_weight) * d / span) +
-                      (before_weight * d_before / span_before);
-            next_tangent = ((before_weight + 1.0F) * d / span) -
-                           (before_weight * d_before / span_before);
+            tangent = SPAN_DIV((1.0F - before_weight) * d, span) +
+                      SPAN_DIV(before_weight * d_before, span_before);
+            next_tangent = SPAN_DIV((before_weight + 1.0F) * d, span) -
+                           SPAN_DIV(before_weight * d_before, span_before);
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the product
              * into the sum by an FMAC */
-            p1 = __builtin_fmaf(third, tangent, key_ang);
+            p1 = shz_fmaf(third, tangent, key_ang);
 #else
             p1 = key_ang + (third * tangent);
 #endif
@@ -1549,9 +1567,9 @@ void njCnkBezierMotLinkAOld(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the products
              * by b0, b2 and b3 into the sum by FMACs */
-            out[i] = (Angle)__builtin_fmaf(
+            out[i] = (Angle)shz_fmaf(
                 b3, next_ang,
-                __builtin_fmaf(b2, p2, __builtin_fmaf(b0, key_ang, b1 * p1)));
+                shz_fmaf(b2, p2, shz_fmaf(b0, key_ang, b1 * p1)));
 #else
             out[i] = (Angle)((b0 * key_ang) + (b1 * p1) + (b2 * p2) +
                              (b3 * next_ang));
@@ -1574,14 +1592,14 @@ void njCnkBezierMotLinkAOld(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
             } else if (d_after <= -HALF_TURN_F) {
                 d_after += TURN_F;
             }
-            tangent = ((after_weight + 1.0F) * d / span) -
-                      (after_weight * d_after / span_after);
-            next_tangent = ((1.0F - after_weight) * d / span) +
-                           (after_weight * d_after / span_after);
+            tangent = SPAN_DIV((after_weight + 1.0F) * d, span) -
+                      SPAN_DIV(after_weight * d_after, span_after);
+            next_tangent = SPAN_DIV((1.0F - after_weight) * d, span) +
+                           SPAN_DIV(after_weight * d_after, span_after);
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the product
              * into the sum by an FMAC */
-            p1 = __builtin_fmaf(third, tangent, key_ang);
+            p1 = shz_fmaf(third, tangent, key_ang);
 #else
             p1 = key_ang + (third * tangent);
 #endif
@@ -1589,9 +1607,9 @@ void njCnkBezierMotLinkAOld(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the products
              * by b0, b2 and b3 into the sum by FMACs */
-            out[i] = (Angle)__builtin_fmaf(
+            out[i] = (Angle)shz_fmaf(
                 b3, next_ang,
-                __builtin_fmaf(b2, p2, __builtin_fmaf(b0, key_ang, b1 * p1)));
+                shz_fmaf(b2, p2, shz_fmaf(b0, key_ang, b1 * p1)));
 #else
             out[i] = (Angle)((b0 * key_ang) + (b1 * p1) + (b2 * p2) +
                              (b3 * next_ang));
@@ -1620,14 +1638,14 @@ void njCnkBezierMotLinkAOld(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
             } else if (d_after <= -HALF_TURN_F) {
                 d_after += TURN_F;
             }
-            tangent = ((1.0F - before_weight) * d / span) +
-                      (before_weight * d_before / span_before);
-            next_tangent = ((1.0F - after_weight) * d / span) +
-                           (after_weight * d_after / span_after);
+            tangent = SPAN_DIV((1.0F - before_weight) * d, span) +
+                      SPAN_DIV(before_weight * d_before, span_before);
+            next_tangent = SPAN_DIV((1.0F - after_weight) * d, span) +
+                           SPAN_DIV(after_weight * d_after, span_after);
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the product
              * into the sum by an FMAC */
-            p1 = __builtin_fmaf(third, tangent, key_ang);
+            p1 = shz_fmaf(third, tangent, key_ang);
 #else
             p1 = key_ang + (third * tangent);
 #endif
@@ -1635,9 +1653,9 @@ void njCnkBezierMotLinkAOld(NJS_MKEY_A *keys, Uint32 index, Uint32 nb,
 #ifdef NONMATCHING
             /* this side keeps the console's bits. SHC's code fuses the products
              * by b0, b2 and b3 into the sum by FMACs */
-            out[i] = (Angle)__builtin_fmaf(
+            out[i] = (Angle)shz_fmaf(
                 b3, next_ang,
-                __builtin_fmaf(b2, p2, __builtin_fmaf(b0, key_ang, b1 * p1)));
+                shz_fmaf(b2, p2, shz_fmaf(b0, key_ang, b1 * p1)));
 #else
             out[i] = (Angle)((b0 * key_ang) + (b1 * p1) + (b2 * p2) +
                              (b3 * next_ang));

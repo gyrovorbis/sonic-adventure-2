@@ -50,7 +50,7 @@ static Float distance2(const NJS_POINT3 *point, const NJS_POINT3 *pos)
     Float dy = point->y - pos->y;
     Float dz = point->z - pos->z;
 
-    return __builtin_fmaf(dz, dz, __builtin_fmaf(dx, dx, dy * dy));
+    return shz_fmaf(dz, dz, shz_fmaf(dx, dx, dy * dy));
 }
 #endif
 

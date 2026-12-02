@@ -25,7 +25,7 @@ void njSetCamera(NJS_CAMERA *c)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code adds x's square to z's
      * by an FMAC */
-    xz_length2 = __builtin_fmaf(c->vx, c->vx, c->vz * c->vz);
+    xz_length2 = shz_fmaf(c->vx, c->vx, c->vz * c->vz);
 #else
     xz_length2 = (c->vx * c->vx) + (c->vz * c->vz);
 #endif
@@ -35,7 +35,7 @@ void njSetCamera(NJS_CAMERA *c)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code adds y's square to
      * xz_length2 by an FMAC */
-    inv_length = fsrra(__builtin_fmaf(c->vy, c->vy, xz_length2));
+    inv_length = fsrra(shz_fmaf(c->vy, c->vy, xz_length2));
 #else
     inv_length = fsrra(xz_length2 + (c->vy * c->vy));
 #endif
@@ -54,7 +54,7 @@ void njSetCamera(NJS_CAMERA *c)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code fuses the second
      * product's last multiply and the sum into one FMAC */
-    m[1] = __builtin_fmaf(cos_z * sin_x, sin_y, sin_z * cos_y);
+    m[1] = shz_fmaf(cos_z * sin_x, sin_y, sin_z * cos_y);
 #else
     m[1] = (sin_z * cos_y) + (cos_z * sin_x * sin_y);
 #endif
@@ -67,7 +67,7 @@ void njSetCamera(NJS_CAMERA *c)
 #ifdef NONMATCHING
     /* this side keeps the console's bits. SHC's code fuses this sum as it
      * fuses m[1]'s */
-    m[8] = __builtin_fmaf(sin_z * sin_x, cos_y, cos_z * sin_y);
+    m[8] = shz_fmaf(sin_z * sin_x, cos_y, cos_z * sin_y);
 #else
     m[8] = (cos_z * sin_y) + (sin_z * sin_x * cos_y);
 #endif

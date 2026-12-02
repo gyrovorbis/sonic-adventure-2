@@ -2,7 +2,7 @@
 #include <float_bits.h>
 #include <mathf.h>
 
-float powf(float x, float y)
+float (powf)(float x, float y)
 {
     float result;
 

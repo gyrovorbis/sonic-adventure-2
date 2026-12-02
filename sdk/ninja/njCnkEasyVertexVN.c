@@ -58,8 +58,8 @@ Sint32 njCnkEasyVertexVN(struct nj_cnk_easy_work *work)
         FMOV.S      @R3+,FR5
         FMOV.S      @R3+,FR6
         FLDI1       FR7
-        FTRV        XMTRX,FV4
         FMOV.S      @R3+,FR0
+        FTRV        XMTRX,FV4
         FMOV.S      @R3+,FR1
         FMOV.S      @R3+,FR2
         FLDI1       FR3

@@ -1257,7 +1257,7 @@ static void world_land_list_drawn(void)
         }
 #ifdef NONMATCHING
         /* SHC adds each square below by FMAC, which rounds the sum once */
-        distance = __builtin_fmaf(delta, delta, distance);
+        distance = shz_fmaf(delta, delta, distance);
 #else
         distance += delta * delta;
 #endif
@@ -1267,7 +1267,7 @@ static void world_land_list_drawn(void)
         }
 #ifdef NONMATCHING
         /* SHC adds this square by FMAC too */
-        distance = __builtin_fmaf(delta, delta, distance);
+        distance = shz_fmaf(delta, delta, distance);
 #else
         distance += delta * delta;
 #endif
@@ -1337,8 +1337,7 @@ void world_list_near(Float x, Float y, Float z, Float radius)
         /* @hack spelling: distance, a local for the sum the test reads once,
          * where the sum in the test would do */
 #ifdef NONMATCHING
-        /* SHC's sum: dy's square by FMUL, then dx's and dz's added by FMAC */
-        distance = __builtin_fmaf(dz, dz, __builtin_fmaf(dx, dx, dy * dy));
+        distance = shz_vec3_magnitude_sqr(shz_vec3_init(dx, dy, dz));
 #else
         distance = (dx * dx) + (dy * dy) + (dz * dz);
 #endif
@@ -1357,7 +1356,7 @@ void world_list_near(Float x, Float y, Float z, Float radius)
 #ifdef NONMATCHING
             /* SHC adds the scaled radius to radius by FMAC */
             reach =
-                __builtin_fmaf(object->model->r, scale, radius) + ADDED_MARGIN;
+                shz_fmaf(object->model->r, scale, radius) + ADDED_MARGIN;
 #else
             reach = (object->model->r * scale) + radius + ADDED_MARGIN;
 #endif
@@ -1397,6 +1396,10 @@ void world_list_near(Float x, Float y, Float z, Float radius)
             /* @hack spelling: dx = dx - x, where dx -= x would do */
             dx = dx - x;
             dz -= z;
+#ifdef NONMATCHING
+            dy = (entry->flags & WORLD_FLAT) ? 0.0F : dy - y;
+            distance = shz_vec3_magnitude(shz_vec3_init(dx, dy, dz)) - radius;
+#else
             /* @hack spelling: each difference squared in place, where the
              * squares taken in njSqrt's argument would do */
             dx *= dx;
@@ -1410,6 +1413,7 @@ void world_list_near(Float x, Float y, Float z, Float radius)
             /* @hack spelling: distance and reach, locals for the two sides
              * of the test, where both in the test would do */
             distance = njSqrt(dx + dy + dz) - radius;
+#endif
             reach = entry->radius;
             if (distance < reach) {
                 out->flags = entry->flags;
@@ -1527,10 +1531,7 @@ void world_collect_near_players(void)
                 /* @hack spelling: distance, a local for the sum the test
                  * reads once, where the sum in the test would do */
 #ifdef NONMATCHING
-                /* SHC's sum: dy's square by FMUL, then dx's and dz's added by
-                 * FMAC */
-                distance =
-                    __builtin_fmaf(dz, dz, __builtin_fmaf(dx, dx, dy * dy));
+                distance = shz_vec3_magnitude_sqr(shz_vec3_init(dx, dy, dz));
 #else
                 distance = (dx * dx) + (dy * dy) + (dz * dz);
 #endif
@@ -1604,6 +1605,13 @@ added_done:
                 dx -= *coord++;
                 dy -= *coord++;
                 dz -= *coord;
+#ifdef NONMATCHING
+                if (entry->flags & WORLD_FLAT) {
+                    dy = 0.0F;
+                }
+                distance =
+                    shz_vec3_magnitude(shz_vec3_init(dx, dy, dz)) - radius;
+#else
                 /* @hack spelling: each difference squared in place, where
                  * the squares taken in njSqrt's argument would do */
                 dx *= dx;
@@ -1615,6 +1623,7 @@ added_done:
                 /* @hack spelling: distance and reach, locals for the two
                  * sides of the test, where both in the test would do */
                 distance = njSqrt(dx + dy + dz) - radius;
+#endif
                 reach = entry->radius;
                 if (distance < reach) {
                     *near_land = *entry;
@@ -1672,8 +1681,7 @@ void world_add(Sint32 flags, struct task *task, NJS_OBJECT *object)
         y = model->center.y;
         z = model->center.z;
 #ifdef NONMATCHING
-        /* SHC's sum: y's square by FMUL, then x's and z's added by FMAC */
-        distance = __builtin_fmaf(z, z, __builtin_fmaf(x, x, y * y));
+        distance = shz_vec3_magnitude_sqr(shz_vec3_init(x, y, z));
 #else
         distance = (x * x) + (y * y) + (z * z);
 #endif
@@ -1788,10 +1796,19 @@ void world_tilt_gravity(Angle ang_x, Angle ang_z)
     Float x;
     Float y;
     Float z;
+#ifdef NONMATCHING
+    shz_sincos_t tilt_x = shz_sincosu16((uint16_t)-ang_x);
+    shz_sincos_t tilt_z = shz_sincosu16((uint16_t)-ang_z);
+
+    x = -(tilt_x.cos * tilt_z.sin);
+    y = -(tilt_x.cos * tilt_z.cos);
+    z = tilt_x.sin;
+#else
 
     x = -(njCos(-ang_x) * njSin(-ang_z));
     y = -(njCos(-ang_x) * njCos(-ang_z));
     z = njSin(-ang_x);
+#endif
     gravity += 3;
     *--gravity = z;
     *--gravity = y;

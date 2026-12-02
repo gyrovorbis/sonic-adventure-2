@@ -41,7 +41,11 @@ void UTY_MemcpyDword(Uint32 *dst, const Uint32 *src, Uint32 nword)
         dst[6] = w2;
         dst[7] = w3;
         /* the next block's first word */
+#ifdef NONMATCHING
+        SHZ_PREFETCH((void *)(src + (BLOCK_WORDS / 2)));
+#else
         prefetch((void *)(src + (BLOCK_WORDS / 2)));
+#endif
         w0 = *src++;
         w1 = *src++;
         w2 = *src++;

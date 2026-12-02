@@ -23,11 +23,11 @@ The shipped `njTexMemCopy` falls through into the branch at the start of SHC's `
 
 ## Kernels
 
-The main executable adds two files of SH-4 matrix kernels. Each has the assembly and its C model.
+The main executable adds two files of SH-4 matrix kernels. `xmtrx.c` has the assembly and its C model; `turn.c` runs SH4ZAM's one-off vector rotations.
 
 When XMTRX holds the matrix, [`njCalcPoints`](sdk/ninja/njCalcPoints.c) can use [`xmtrx.c`](engine/dc/xmtrx.c) to transform points in pairs. The kernel pipelines two `FTRV`s and reads exactly the requested count. With an explicit matrix `njCalcPoints` works forward one point at a time. It does the same if writing a result would overwrite a later input.
 
-[`turn.c`](engine/dc/turn.c) replaces an uninterrupted run of matrix calls: push the unit matrix, move it if the shape has a move, turn it, transform one vector or point, and pop. There can be no intervening statement, second read or branch. The kernel for that shape works in registers, leaves XMTRX and the stack alone, and gives the same bits for finite vectors.
+[`turn.c`](engine/dc/turn.c) replaces an uninterrupted run of matrix calls: push the unit matrix, move it if the shape has a move, turn it, transform one vector or point, and pop. There can be no intervening statement, second read or branch. The kernel for that shape rotates the vector with SH4ZAM's `shz_vec3_rotate_*_u16`, leaves XMTRX and the stack alone, and for finite vectors comes within rounding of the window. It doesn't reproduce the window's bits: SH4ZAM rotates by `FMUL` and `FADD` one axis at a time, where the window builds the matrix and reads it with `FIPR`.
 
 Include `"engine/dc/turn.h"` after the other includes under `#ifdef NONMATCHING`. Keep the whole push-to-pop sequence in the matching branch. The other branch is one kernel call with the same operands: the move vector if any, angles in x, y, z order, and the input and output vectors by their first floats. [`turn_to_world`](src/player/player.c) is an example; [`tools/windows.py`](tools/windows.py) lists the supported shapes. Chunk nodes still use [Ninja's translation, turn and scale](PORTS.md#a-nodes-translation-turn-and-scale).
 
@@ -140,7 +140,7 @@ The exception report uses fixed storage and its own stack. If the report faults,
 
 ## Tests
 
-[`test_windows.py`](tests/test_windows.py) checks the guarded calls against their windows. [`test_kernels.py`](tests/test_kernels.py) compares the windows with the listings, the C models with the shipped instructions, and the compiled kernels with their models. [`test_zam.py`](tests/test_zam.py) checks Ninja helpers against instruction references in the SH-4 model.
+[`test_windows.py`](tests/test_windows.py) checks the guarded calls against their windows. [`test_kernels.py`](tests/test_kernels.py) compares the windows with the listings, the kernels and C models with the shipped instructions, and the compiled batch kernel with its model. [`test_zam.py`](tests/test_zam.py) checks Ninja helpers against instruction references in the SH-4 model.
 
 | Tests | What they check |
 |---|---|

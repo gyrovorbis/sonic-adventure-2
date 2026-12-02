@@ -33,6 +33,8 @@ $(call keep,$(KINDER_LAYOUT:.o=.cmd),DC_LTO_JOBS=$(DC_LTO_JOBS) $(GCC_LTO_LINK) 
 area_bound.$(KINDER_CENSUS) := $(KINDER_LAYOUT)
 $(KINDER_SG): private DC_SH4ZAM_LIB :=
 $(KINDER_SG): private LIBGCC :=
+$(KINDER_SG): private DC_DIVIDE_LIB :=
+$(KINDER_SG): private DC_DIVIDE_WRAP :=
 $(KINDER_SG): $(kinder_sg_objects) $(KINDER_SG:.o=.in) $(KINDER_CENSUS).cmd $(LD_ID)
 	@$(call status,lto,$@)
 	$(Q)$(dc_census)
@@ -65,7 +67,7 @@ $(foreach i,$(filter $(dc_scope),$(DC_TERRAIN)),$(eval $(call dc_terrain,$i)))
 # executable: the main executable's relocatable object and its symbols.txt
 DC_TAKEN := $(call dc_bound,$(DC_MAIN)) config/$(DC_MAIN)/symbols.txt
 define dc_image
-$(call dc_base,$1).o: $(call dc_image_obj,$1) $(call dc_base,$1).in $(call dc_base,$1).cmd $(DC_SH4ZAM_LIB) \
+$(call dc_base,$1).o: $(call dc_image_obj,$1) $(call dc_base,$1).in $(call dc_base,$1).cmd $(DC_SH4ZAM_LIB) $(DC_DIVIDE_LIB) \
 		$(LD_ID) $(DC_SCRIPT.$1)
 	@$$(call status,lto,$$@)
 	$$(Q)$$(call dc_census,$1)

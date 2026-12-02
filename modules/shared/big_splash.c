@@ -275,7 +275,13 @@ void big_splash_create(NJS_POINT3 *pos, struct angles *ang, Float size,
          * executable passes a size of 0 from 0x8c0504da. the division then
          * sets errno and returns 0. the loop below throws no drop, so no code
          * reads the gap */
+#ifdef NONMATCHING
+        /* the original's runtime gives a division by 0 as 0, where GCC's
+         * faults */
+        gap = drops != 0 ? FULL_TURN / drops : 0;
+#else
         gap = FULL_TURN / drops;
+#endif
         njPushMatrixEx();
         njUnitMatrix(NULL);
         njPushMatrixEx();

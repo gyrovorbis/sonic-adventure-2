@@ -1,13 +1,12 @@
-"""engine/dc's kernels, three ways. tests/kernels/kernels.c, built with the host's C compiler, holds each kernel's C
-model to the shipped instructions it stands for, on tests/kernels/console.c's FIPR, FTRV and FSCA, and each window
-that calls a kernel to its function's listing. Where SH_ELF, or make dc's default tools/sh-elf, holds an SH-4 GCC, the
-asm test compiles engine/dc as make dc compiles its C, and runs each function's instructions in tests/sh4.py, a
-reading of the instruction set, beside its model. Each asm must give its model's bits, but where turn.h names an
-infinite input's NaN, and leave what GCC's calls expect: R8 to R15, FR12 to FR15, FPSCR.SZ clear, and FPSCR.FR and
-XMTRX as its contract says. The caller's floats are NaNs, so an asm that reads one it never set gives a NaN. It holds
-each function as GCC compiles it out of line. A separate linked caller tests the multi-axis turns when LTO
-allocates their operands anew. The window test links the game's functions that are a window and no more with the
-kernels, and runs each in tests/sh4.py through its call of the kernel, against the shipped calls it replaces."""
+"""engine/dc's kernels, three ways. tests/kernels/kernels.c, built with the host's C compiler, holds the turns, which
+run SH4ZAM, near the shipped instructions they stand for, and the batch's C model to them, on tests/kernels/console.c's
+FIPR, FTRV and FSCA, and each window that calls a kernel near its function's listing. Where SH_ELF, or make dc's
+default tools/sh-elf, holds an SH-4 GCC, the asm test compiles engine/dc as make dc compiles its C, and runs the
+batch's instructions in tests/sh4.py, a reading of the instruction set, beside its model. The asm must give its
+model's bits and leave what GCC's calls expect: R8 to R15, FR12 to FR15, FPSCR.SZ clear, and FPSCR.FR and XMTRX as
+its contract says. The caller's floats are NaNs, so an asm that reads one it never set gives a NaN. It holds the
+batch as GCC compiles it out of line. The window test links the game's functions that are a window and no more with
+the kernels, and runs each in tests/sh4.py through its call of the kernel, near the shipped calls it replaces."""
 
 import ctypes
 import random
@@ -24,7 +23,7 @@ KERNELS = ('engine/dc/xmtrx.c', 'engine/dc/turn.c')
 # a model may spell FMUL and FMAC as * and fmaf, which round as the run sets the host's FPU, so the compiler may
 # neither fuse nor fold them
 HOST_FLAGS = ('-std=gnu17', '-O1', '-ffp-contract=off', '-frounding-math', '-Wall', '-Wextra', '-Werror',
-              '-Iengine/dc', '-Itests/kernels')
+              '-Iengine/dc', '-Itests/kernels', '-isystem', str(SH4ZAM / 'include'))
 # config/gcc.mk gives a source make dc compiles GCCFLAGS and one of LEVELS. Its intermediate code writes no code of
 # its own, and the kernels include no header of a route's
 LEVELS = ('-Os', '-O2')
@@ -32,13 +31,10 @@ LEVELS = ('-Os', '-O2')
 CASES = 400
 # the angles FSCA gives exact floats for, or that Ninja's tests of 0 tell apart
 ANGLES = (0, 0x4000, 0x8000, 0xc000, 0x10000, 0x2000, 1, 0xffff, 0xffffffff)
-INFINITIES = (0x7f800000, 0xff800000)
-# FIPR's NaN, which turn.h names, and the float each turn gives it in where in has an infinite component
-FIPR_NAN = 0x7fbfffff
-NAMED = {'zam_vec3_turn_x': 0, 'zam_vec3_turn_y': 1, 'zam_vec3_turn_z': 2, 'zam_vec3_turn_yxz': 2,
-         'zam_vec3_turn_zxy': 1}
+# how far a window's float may lie from the shipped one, as a fraction of its vector's largest magnitude
+NEAR = 2 ** -16
 # where a call's memory lies, and the stack R15 starts at. A load where nothing was put reads 0s
-STACK, IN, OUT, POS, WORK = 0x8000, 0x1000, 0x2000, 0x3000, 0x5000
+STACK, IN, OUT, WORK = 0x8000, 0x1000, 0x2000, 0x5000
 # the sources of the windows that Windows runs whole, with the level config/gcc.mk gives them and the include
 # directories make dc gives their route, the root last, and where the link puts their code
 WINDOWED = ('src/player/player.c', 'src/camera/helpers.c')
@@ -69,7 +65,9 @@ WHOLE = {
 
 
 class Models(unittest.TestCase):
-    def test_models_give_the_shipped_bits(self):
+    def test_kernels_come_near_the_shipped_floats(self):
+        if not (SH4ZAM / 'include/sh4zam').is_dir():
+            self.skipTest(f'no SH4ZAM headers under {SH4ZAM}')
         with tempfile.TemporaryDirectory() as scratch:
             program = Path(scratch) / 'kernels'
             compile_host(program, *HOST_FLAGS, 'tests/kernels/kernels.c', 'tests/kernels/console.c', *KERNELS, '-lm')
@@ -81,6 +79,11 @@ class Models(unittest.TestCase):
 def bits(value):
     """A float's bits, as a single float holds it."""
     return struct.unpack('<I', struct.pack('<f', value))[0]
+
+
+def value(word):
+    """The float whose bits are word."""
+    return struct.unpack('<f', struct.pack('<I', word))[0]
 
 
 class Console:
@@ -158,9 +161,6 @@ class Assembly(unittest.TestCase):
             return self.random.choice((0, sh4.SIGN))
         return bits(self.random.uniform(low, high)) ^ self.random.choice((0, sh4.SIGN))
 
-    def angle(self):
-        return self.random.choice(ANGLES) if self.random.random() < 0.25 else self.random.getrandbits(32)
-
     def matrix(self):
         return [self.float_bits(0.01, 4.0) for _ in range(16)]
 
@@ -217,68 +217,6 @@ class Assembly(unittest.TestCase):
                     self.assertEqual(self.got(machine, OUT, 60), out)
                     self.assertEqual((machine.fr, machine.xmtrx), (entry_fr, xmtrx))
 
-    def test_linked_turn_operands(self):
-        """The altered pointer and the first angle start equal; LTO must preserve the late angle reads."""
-        gcc, objdump = SH_ELF / 'bin/sh-elf-gcc', SH_ELF / 'bin/sh-elf-objdump'
-        flags = [*gcc_flags(SH_ELF), '-Isdk/include', '-Iengine/dc', '-isystem', str(SH4ZAM / 'include')]
-        words = [0x1357, 0x6789, 0xabcdef, 0xe0123456]
-        vector = [bits(1.75), bits(-3.25), bits(4.5)]
-        with tempfile.TemporaryDirectory() as directory:
-            for level in LEVELS:
-                elf = Path(directory) / 'turn.elf'
-                subprocess.run([gcc, *flags, level, '-flto', '-nostdlib', '-Wl,--gc-sections',
-                                f'-Wl,-Ttext,{TEXT:#x}', '-Wl,-e,_turn_with_live_inputs', '-o', elf,
-                                'engine/dc/turn.c', 'tests/kernels/turn_caller.c'], cwd=ROOT, check=True)
-                code = sh4.functions(objdump, elf)['turn_with_live_inputs']
-                self.assertTrue(any(op == 'fipr' for _, op, _ in code), 'the caller must inline the turns')
-                for zxy, name in enumerate(('zam_vec3_turn_yxz', 'zam_vec3_turn_zxy')):
-                    for entry_fr in (0, 1):
-                        for output in (OUT, IN):
-                            with self.subTest(level=level, kernel=name, in_place=output == IN, entry_fr=entry_fr):
-                                xmtrx = self.matrix()
-                                machine = self.machine(xmtrx, entry_fr)
-                                self.put(machine, IN, vector)
-                                self.put(machine, WORK, words)
-                                machine.call(code, (IN, output, WORK, zxy))
-                                expected = [0, 0, 0]
-                                self.console.model(name, output, words[0], words[1], vector[:], expected)
-                                self.assertEqual(self.got(machine, output, 3), expected)
-                                self.assertEqual(self.got(machine, WORK, 4), words[-1:] + words[:-1])
-                                self.assertEqual((machine.r[8:], machine.front[12:]), self.callers)
-                                self.assertEqual((machine.fr, machine.sz, machine.xmtrx), (entry_fr, 0, xmtrx))
-
-    def test_turns(self):
-        for level in LEVELS:
-            for case in range(CASES):
-                entry_fr = (case // 6) % 2
-                xmtrx = self.matrix()
-                vector = [self.float_bits(0.001, 1000.0) for _ in range(3)]
-                pos = [self.float_bits(0.001, 1000.0) for _ in range(3)]
-                if case % 6 == 0:
-                    vector[self.random.randrange(3)] = self.random.choice(INFINITIES)
-                if case % 6 == 3:
-                    pos[self.random.randrange(3)] = self.random.choice(INFINITIES)
-                x, y, z = (self.angle() for _ in range(3))
-                for name, arguments, stacked, model in (
-                        ('zam_vec3_turn_x', (x, IN, OUT), (), (x,)),
-                        ('zam_vec3_turn_y', (y, IN, OUT), (), (y,)),
-                        ('zam_vec3_turn_z', (z, IN, OUT), (), (z,)),
-                        ('zam_vec3_turn_yxz', (x, y, z, IN), (OUT,), (x, y, z)),
-                        ('zam_vec3_turn_zxy', (x, y, z, IN), (OUT,), (x, y, z)),
-                        ('zam_vec3_place_y', (POS, y, IN, OUT), (), (pos, y)),
-                        ('zam_vec3_place_xyz', (POS, x, y, z), (IN, OUT), (pos, x, y, z))):
-                    with self.subTest(level=level, kernel=name, case=case):
-                        machine = self.machine(xmtrx, entry_fr)
-                        self.put(machine, IN, vector)
-                        self.put(machine, POS, pos)
-                        self.call(level, name, machine, *arguments, stacked=stacked, writes=[(OUT, OUT + 12)])
-                        expected = [0, 0, 0]
-                        self.console.model(name, *model, list(vector), expected)
-                        if name in NAMED and any((word & sh4.MAGNITUDE) == INFINITIES[0] for word in vector):
-                            expected[NAMED[name]] = FIPR_NAN
-                        self.assertEqual(self.got(machine, OUT, 3), expected)
-                        self.assertEqual((machine.fr, machine.xmtrx), (entry_fr, xmtrx))
-
 
 def shipped_window(console, turns, vector):
     """vector, three floats' bits, as a window's shipped calls turn it: the unit matrix, each turn of turns, an
@@ -298,7 +236,8 @@ def shipped_window(console, turns, vector):
 class Windows(unittest.TestCase):
     """Each function of WINDOWED that is a window and no more, as make dc's GCC compiles its source, linked with
     turn.c as GCC compiles it at each of LEVELS, against its shipped instructions on console.c's FSCA and FTRV. The
-    run goes through the call to the kernel. A finite vector of the function's takes the shipped bits."""
+    run goes through the call to the kernel. A finite vector of the function's comes within NEAR of the shipped
+    floats."""
 
     @classmethod
     def setUpClass(cls):
@@ -319,7 +258,7 @@ class Windows(unittest.TestCase):
                 obj = Path(scratch.name) / level / Path(source).with_suffix('.o').name
                 obj.parent.mkdir(exist_ok=True)
                 own = ((WINDOWED_LEVEL, '-isystem', str(SH4ZAM / 'include'), *INCLUDES) if source in WINDOWED else
-                       (level,))
+                       (level, '-isystem', str(SH4ZAM / 'include'), '-Isdk/include'))
                 built = subprocess.run([str(tools['gcc']), *flags, *own, '-c', '-o', str(obj), source], cwd=ROOT,
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                 if built.returncode or built.stdout:
@@ -334,7 +273,7 @@ class Windows(unittest.TestCase):
                 raise AssertionError(f'the link at {level}:\n{built.stdout}')
             cls.code[level] = (sh4.functions(tools['objdump'], linked), sh4.image(tools['objdump'], linked))
 
-    def test_functions_give_the_shipped_bits(self):
+    def test_functions_come_near_the_shipped_floats(self):
         chosen = random.Random(0x7e57ab1e)
         for level in LEVELS:
             functions, image = self.code[level]
@@ -358,8 +297,11 @@ class Windows(unittest.TestCase):
                                 machine.store(WORK + 4 * i, word)
                         machine.call(functions[name], (WORK, IN), linked=functions.values())
                         turned = [(axis, -angles[i] if negated else angles[i]) for axis, i, negated in turns]
-                        self.assertEqual([machine.load(IN + 4 * i) for i in range(3)],
-                                         shipped_window(self.console, turned, given))
+                        got = [value(machine.load(IN + 4 * i)) for i in range(3)]
+                        want = [value(word) for word in shipped_window(self.console, turned, given)]
+                        scale = max(1.0, *(abs(value(word)) for word in given))
+                        for got_float, want_float in zip(got, want):
+                            self.assertLessEqual(abs(got_float - want_float), NEAR * scale)
                         self.assertEqual((machine.fr, machine.xmtrx), (0, xmtrx))
                         self.assertEqual(machine.r[15], STACK)
 

@@ -5,9 +5,7 @@
 #include <sh4zam/shz_mem.h>
 #include <stdint.h>
 
-/* this side names the shipped memcpy below memmove, since it copies
- * overlapping blocks as memmove must. this side's own memcpy follows it */
-#define memcpy memmove
+#define memcpy shipped_memcpy
 #endif
 #endif
 
@@ -15,7 +13,7 @@
  * all three are even, it copies by words, and otherwise by bytes. it copies
  * backward when s1 is above s2, so blocks that overlap copy as memmove copies
  * them */
-void *memcpy(void *s1, const void *s2, size_t n)
+void *(memcpy)(void *s1, const void *s2, size_t n)
 {
     unsigned long low;
     size_t words;
@@ -87,6 +85,28 @@ void *memcpy(void *s1, const void *s2, size_t n)
 #ifdef DREAMCAST
 #ifdef NONMATCHING
 #undef memcpy
+void *memcpy(void *s1, const void *s2, size_t n)
+{
+    uintptr_t to = (uintptr_t)s1;
+    uintptr_t from = (uintptr_t)s2;
+
+    if (n < 32 || (from & 3) != 0 || (to < from + n && from < to + n)) {
+        return shipped_memcpy(s1, s2, n);
+    }
+    return shz_memcpy(s1, s2, n);
+}
+
+void *memmove(void *s1, const void *s2, size_t n)
+{
+    return shipped_memcpy(s1, s2, n);
+}
+#endif
+#endif
+
+#if 0
+#ifdef DREAMCAST
+#ifdef NONMATCHING
+#undef memcpy
 
 /* this side keeps the shipped result. memmove, the shipped memcpy, copies
  * blocks that overlap. it also copies blocks outside system RAM, where the
@@ -112,5 +132,6 @@ void *memcpy(void *s1, const void *s2, size_t n)
     }
     return shz_memcpy1(s1, s2, n);
 }
+#endif
 #endif
 #endif

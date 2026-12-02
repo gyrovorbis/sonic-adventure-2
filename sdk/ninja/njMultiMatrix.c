@@ -1,6 +1,25 @@
-/* clang-format off */
 #ifdef DREAMCAST
 #include <ninja.h>
+
+#ifdef NONMATCHING
+/* this side multiplies by SH4ZAM, which doesn't keep the console's bits. a
+ * Ninja row is a column of SH4ZAM's, so ms before md is md times ms there. for
+ * md in memory, SH4ZAM's product clobbers XMTRX, which gets it back */
+void njMultiMatrix(NJS_MATRIX *md, NJS_MATRIX *ms)
+{
+    SHZ_ALIGNAS(32) shz_mat4x4_t keep;
+
+    if (md == NULL) {
+        shz_xmtrx_apply_4x4((const shz_mat4x4_t *)ms);
+        return;
+    }
+    shz_xmtrx_store_4x4(&keep);
+    shz_mat4x4_mult((shz_mat4x4_t *)md, (const shz_mat4x4_t *)md,
+                    (const shz_mat4x4_t *)ms);
+    shz_xmtrx_load_4x4(&keep);
+}
+#else
+/* clang-format off */
 
 /* for a null md, FTRV multiplies each row of ms by XMTRX. the first two
  * products wait on the stack, since the last two still need XMTRX whole. the
@@ -244,8 +263,9 @@ void njMultiMatrix(NJS_MATRIX *md, NJS_MATRIX *ms)
         RTS
         FMOV.S      FR6,@R4
 }
-#endif
 /* clang-format on */
+#endif
+#endif
 
 /* the member exports this function, though no header of the SDK declares
  * it */

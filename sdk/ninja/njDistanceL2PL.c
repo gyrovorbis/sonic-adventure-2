@@ -1,6 +1,35 @@
 #include <ninja.h>
 #include <sg_xpt.h>
 
+#ifdef NONMATCHING
+Float njDistanceL2PL(NJS_LINE *l, NJS_PLANE *pl, NJS_POINT3 *cp)
+{
+    NJS_POINT3 p;
+    shz_vec3_t origin;
+    shz_vec3_t vector;
+    shz_vec3_t normal;
+
+    if (njIsParalellL2PL(l, pl)) {
+        p.x = l->px;
+        p.y = l->py;
+        p.z = l->pz;
+        return njDistanceP2PL(&p, pl, cp);
+    }
+    if (cp != NULL) {
+        origin = shz_vec3_deref(&l->px);
+        vector = shz_vec3_deref(&l->vx);
+        normal = shz_vec3_deref(&pl->vx);
+        shz_vec3_deref(&cp->x) = shz_vec3_add(
+            origin,
+            shz_vec3_scale(
+                vector,
+                -shz_divf(shz_vec3_dot(normal, shz_vec3_sub(
+                                                   origin, shz_vec3_deref(&pl->px))),
+                          shz_vec3_dot(normal, vector))));
+    }
+    return 0.0F;
+}
+#else
 Float njDistanceL2PL(NJS_LINE *l, NJS_PLANE *pl, NJS_POINT3 *cp)
 {
     NJS_POINT3 p;
@@ -32,3 +61,4 @@ Float njDistanceL2PL(NJS_LINE *l, NJS_PLANE *pl, NJS_POINT3 *cp)
     }
     return 0.0F;
 }
+#endif
